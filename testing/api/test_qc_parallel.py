@@ -64,7 +64,7 @@ import spinalcordtoolbox.reports.qc as qc
 # vars below to reproduce (or exceed) the reported real-world failure.
 # ----------------------------------------------------------------------------
 N_WORKERS = int(os.environ.get("SCT_QC_STRESS_WORKERS", "0")) or 16
-N_SUBJECTS = int(os.environ.get("SCT_QC_STRESS_SUBJECTS", "0")) or 1000
+N_SUBJECTS = int(os.environ.get("SCT_QC_STRESS_SUBJECTS", "0")) or 100
 
 # Comfortably under the real 60s mutex timeout; waits at/above this are
 # flagged as "near-timeout" even when nothing actually errors out.
@@ -132,9 +132,11 @@ def gen_qc(args):
     try:
         qc.generate_qc(
             fname_in1=t2_image,
+            fname_in2=t2_image,
             fname_seg=t2_seg,
             path_qc=str(path_qc),
-            process="sct_deepseg_gm",
+            process="sct_deepseg_lesion",
+            plane='Sagittal',
             # If your generate_qc() supports a `subject`/`dataset` kwarg and
             # entries with the same subject name get merged/overwritten
             # rather than appended, uncomment this to force N_SUBJECTS

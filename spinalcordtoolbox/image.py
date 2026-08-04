@@ -356,7 +356,7 @@ class Image(object):
             self.hdr = hdr.copy() if hdr is not None else nib.Nifti1Header()
             self.hdr.set_data_shape(self.data.shape)
         else:
-            raise TypeError('Image constructor takes at least one argument.')
+            raise TypeError(f'Image constructor takes at least one argument {param}, {absolutepath}.')
 
         # Fix any mismatch between the array's datatype and the header datatype
         self.fix_header_dtype()
