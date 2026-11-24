@@ -14,7 +14,7 @@ You can either run those tutorials first, or download the necessary files below:
 
    * ``single_subject/data/t2/t2.nii.gz``: An anatomical spinal cord scan in the T2 contrast.
    * ``single_subject/data/t2/t2_seg.nii.gz``: A 3D binary mask for the spinal cord.
-   * ``single_subject/data/t2/t2_labels_vert.nii.gz`` : Image containing the 2 single-voxel vertebral labels
+   * ``single_subject/data/t2/t2_labels_discs.nii.gz`` : Image containing the 2 single-voxel disc labels
 
    You can get these files by downloading :sct_tutorial_data:`data_template-registration.zip`.
 
