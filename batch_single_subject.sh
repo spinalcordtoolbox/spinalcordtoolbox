@@ -89,7 +89,7 @@ sct_deepseg spine -i t2.nii.gz -qc ~/qc_singleSubj
 # in the spine segmentation (`t2_totalspineseg_all.nii.gz`), instead of the same label (50) for all vertebrae
 sct_deepseg spine -i t2.nii.gz -label-vert 1 -qc ~/qc_singleSubj
 # Check results using FSLeyes
-fsleyes t2.nii.gz -cm greyscale t2_step1_canal.nii.gz -cm YlOrRd -a 70.0 t2_step1_cord.nii.gz -cm YlOrRd -a 70.0 t2_totalspineseg_discs.nii.gz -cm subcortical -a 70.0 t2_step1_output.nii.gz -cm subcortical -a 70.0 t2_step2_output.nii.gz -cm subcortical -a 70.0 &
+fsleyes t2.nii.gz -cm greyscale t2_totalspineseg_discs.nii.gz -cm subcortical -a 70.0 t2_totalspineseg_all.nii.gz -cm subcortical -a 70.0 &
 # Check QC report: Go to your browser and do "refresh".
 
 # Optionally, you can use the generated disc labels to create a labeled segmentation
