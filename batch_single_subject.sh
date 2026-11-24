@@ -493,7 +493,7 @@ cd ../t1
 
 # Smooth spinal cord along centerline (extracted from the segmentation)
 sct_smooth_spinalcord -i t1.nii.gz -s t1_seg.nii.gz
-# Tips: use flag "-sigma" to specify smoothing kernel size (in mm)
+# Tips: use flag "-smooth" to specify the sigma of the Gaussian smoothing kernel (in mm)
 
 # Second-pass segmentation using the smoothed anatomical image
 sct_deepseg spinalcord -i t1_smooth.nii.gz -qc ~/qc_singleSubj
