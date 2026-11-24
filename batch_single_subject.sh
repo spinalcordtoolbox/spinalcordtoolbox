@@ -170,7 +170,7 @@ sct_compute_compression -i t2_compressed_seg.nii.gz -vertfile t2_compressed_seg_
 # Canal segmentation
 sct_deepseg canal -i t2_compressed.nii.gz -o t2_compressed_canal_seg.nii.gz -qc ~/qc_singleSubj
 # Check results using FSLeyes
-fsleyes t2.nii.gz -cm greyscale t2_canal_seg_seg.nii.gz -cm red -a 70.0 &
+fsleyes t2_compressed.nii.gz -cm greyscale t2_compressed_canal_seg.nii.gz -cm red -a 70.0 &
 # Compute aSCOR (Adapted Spinal Cord Occupation Ratio)
 # i.e. Spinal cord to canal ratio using the canal seg
 sct_compute_ascor -i-SC t2_compressed_seg.nii.gz -i-canal t2_compressed_canal_seg.nii.gz -perlevel 1 -o ascor.csv
