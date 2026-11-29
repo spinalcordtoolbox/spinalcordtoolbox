@@ -12,7 +12,7 @@
 #   - The parameters were chosen to suit SCT's sample tutorial data. With your data,
 #     it is worthwhile to explore the various parameters and tweak them to your situation.
 #
-# tested with Spinal Cord Toolbox (v6.5)
+# tested with Spinal Cord Toolbox (v7.4)
 
 # Script utilities
 # ======================================================================================================================
