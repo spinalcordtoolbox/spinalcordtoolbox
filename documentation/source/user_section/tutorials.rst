@@ -54,6 +54,8 @@ We provide the following hands-on tutorials for SCT's command-line tools.
 
    The following tutorials make use of :ref:`Quality Control (QC) <qc>` reports for inspecting processed image data. Optionally, we also recommend trying out :ref:`fsleyes-instructions` to visualize the data from these tutorials, too.
 
+.. _batch-processing-script:
+
 Batch processing script
 ***********************
 
