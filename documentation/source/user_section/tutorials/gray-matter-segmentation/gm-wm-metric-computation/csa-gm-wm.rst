@@ -26,7 +26,7 @@ Compute CSA (Per-slice)
 
 
 :Output files/folders:
-   - ``csa_wm.csv`` and ``csa_gm.csv``: Two CSV files containing shape metrics for both the white and gray matter segmentations.
+   - ``csa_wm_perslice.csv`` and ``csa_gm_perslice.csv``: Two CSV files containing shape metrics for both the white and gray matter segmentations.
 
 .. figure:: https://raw.githubusercontent.com/spinalcordtoolbox/doc-figures/master/gm-wm-metric-computation/io-sct_process_segmentation.png
    :align: center
