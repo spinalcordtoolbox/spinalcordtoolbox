@@ -1,7 +1,7 @@
 Applying the labeling algorithm
 ###############################
 
-The recommended workflow for vertebral and disc labeling is now based on :ref:`sct_deepseg_spine`, which uses TotalSpineSeg to generate disc labels (and optionally a full multi-class spine segmentation).
+The recommended workflow for vertebral and disc labeling is now based on :ref:`sct_deepseg_spine`, which uses TotalSpineSeg to generate disc labels, along with a segmentation of the vertebrae, discs, spinal cord and spinal canal.
 
 For most subsequent commands in this tutorial series (for example, template registration and per-level CSA with ``-discfile``), the main required output is the disc label file.
 
@@ -18,14 +18,15 @@ Disc labeling for registration and per-level metrics
 
 :Output files/folders:
    - ``t2_totalspineseg_discs.nii.gz`` : Single-voxel intervertebral disc labels for subsequent registration and metric extraction steps.
+   - ``t2_totalspineseg_all.nii.gz`` : Segmentation of the vertebrae, intervertebral discs, spinal cord and spinal canal. (All vertebrae share the same label.)
 
 Once the command has finished, at the bottom of your terminal there will be instructions for inspecting the results using :ref:`Quality Control (QC) <qc>` reports. Optionally, If you have :ref:`fsleyes-instructions` installed, a ``fsleyes`` command will printed as well.
 
 
-Optional: full multi-class spine segmentation
+Optional: labeling each vertebra individually
 =============================================
 
-If you also want vertebrae/canal/cord outputs from TotalSpineSeg, run :ref:`sct_deepseg_spine` with ``-label-vert 1``.
+If you also want each vertebra to have its own label in ``t2_totalspineseg_all.nii.gz`` (e.g. C1: 11, C2: 12), run :ref:`sct_deepseg_spine` with ``-label-vert 1``. This runs a second TotalSpineSeg model, so it takes longer.
 
 .. code:: sh
 
@@ -34,16 +35,12 @@ If you also want vertebrae/canal/cord outputs from TotalSpineSeg, run :ref:`sct_
 
 :Input arguments:
    - ``-i`` : Input image.
-   - ``-label-vert`` : Set to ``1`` to output full spine segmentation (e.g. vertebrae, cord, canal).
+   - ``-label-vert`` : Set to ``1`` to give each vertebra a unique label in the spine segmentation.
    - ``-qc`` : Directory for Quality Control reporting.
 
 :Output files/folders:
-   - ``t2_step1_canal.nii.gz`` : Spinal canal segmentation.
-   - ``t2_step1_cord.nii.gz`` : Spinal cord segmentation.
    - ``t2_totalspineseg_discs.nii.gz`` : Intervertebral disc labels.
-   - ``t2_step1_output.nii.gz`` : Vertebrae segmentation (intermediate output).
-   - ``t2_step2_output.nii.gz`` : Refined vertebrae segmentation (intermediate output).
-   - ``t2_totalspineseg_all.nii.gz`` : Combined TotalSpineSeg output.
+   - ``t2_totalspineseg_all.nii.gz`` : Segmentation of the vertebrae, intervertebral discs, spinal cord and spinal canal, with a unique label for each vertebra.
 
 This model can be slow on large volumes. Processing time can often be reduced by cropping the image before running the command and/or by using a GPU.
 
