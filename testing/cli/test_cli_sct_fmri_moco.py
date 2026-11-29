@@ -75,11 +75,21 @@ def test_sct_fmri_moco_invalid_group_values(tmp_path, tmp_path_qc, fmri_mean_seg
 
 
 @pytest.mark.sct_testing
+def test_sct_fmri_moco_dl_rejects_mask(tmp_path):
+    """'-m' cannot be used with '-dl' (the spinal cord is located with sc_crop).
+    Any existing file works as '-m': it is rejected before being read."""
+    with pytest.raises(SystemExit) as e:
+        sct_fmri_moco.main(argv=['-i', sct_test_path('fmri', 'fmri.nii.gz'), '-m', sct_test_path('fmri', 'fmri.nii.gz'),
+                                 '-ofolder', str(tmp_path), '-dl'])
+    assert e.value.code == 2
+
+
+@pytest.mark.sct_testing
 @pytest.mark.parametrize("ref", [True, False])
-def test_sct_fmri_moco_dl(tmp_path_qc, fmri_mean, fmri_mask, tmp_path, fmri_mean_seg, ref):
-    """Run the CLI script with '-m' and optionally '-ref' using '-dl' algorithm."""
+def test_sct_fmri_moco_dl(tmp_path_qc, fmri_mean, tmp_path, fmri_mean_seg, ref):
+    """Run the CLI script with '-dl' algorithm (cord located with sc_crop) and optionally '-ref'."""
     fname_data = sct_test_path('fmri', 'fmri.nii.gz')
-    argv = ['-i', fname_data, '-m', fmri_mask,
+    argv = ['-i', fname_data,
             '-ofolder', str(tmp_path), '-dl',
             '-qc', tmp_path_qc, '-qc-seg', fmri_mean_seg]
     if ref:

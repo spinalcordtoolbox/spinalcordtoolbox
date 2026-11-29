@@ -79,12 +79,22 @@ def test_sct_dmri_moco_with_mask_check_params(tmp_path, dmri_mask, tmp_path_qc, 
 
 
 @pytest.mark.sct_testing
+def test_sct_dmri_moco_dl_rejects_mask(tmp_path):
+    """'-m' cannot be used with '-dl' (the spinal cord is located with sc_crop).
+    Any existing file works as '-m': it is rejected before being read."""
+    with pytest.raises(SystemExit) as e:
+        sct_dmri_moco.main(argv=['-i', sct_test_path('dmri', 'dmri.nii.gz'), '-bvec', sct_test_path('dmri', 'bvecs.txt'),
+                                 '-m', sct_test_path('dmri', 'dmri.nii.gz'), '-ofolder', str(tmp_path), '-dl'])
+    assert e.value.code == 2
+
+
+@pytest.mark.sct_testing
 @pytest.mark.parametrize("ref", [True, False])
-def test_sct_dmri_moco_dl(tmp_path, dmri_mask, tmp_path_qc, dmri_mean_seg, ref):
-    """Run the CLI script with '-m' and optionally '-ref' option and using '-dl' algorithm."""
+def test_sct_dmri_moco_dl(tmp_path, tmp_path_qc, dmri_mean_seg, ref):
+    """Run the CLI script with '-dl' algorithm (cord located with sc_crop) and optionally '-ref'."""
     fname_data = sct_test_path('dmri', 'dmri.nii.gz')
     argv = ['-i', fname_data, '-bvec', sct_test_path('dmri', 'bvecs.txt'),
-            '-m', dmri_mask, '-ofolder', str(tmp_path), '-dl',
+            '-ofolder', str(tmp_path), '-dl',
             '-qc', tmp_path_qc, '-qc-seg', dmri_mean_seg]
     if ref:
         argv.extend(['-ref', sct_test_path('dmri', 'dwi_mean.nii.gz')])
