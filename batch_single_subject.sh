@@ -70,7 +70,7 @@ sct_deepseg spinalcord -i t2.nii.gz -qc ~/qc_singleSubj
 # You can also choose your own output filename using the “-o” argument
 sct_deepseg spinalcord -i t2.nii.gz -o test/t2_seg_2.nii.gz
 
-# To check the QC report, use your web browser to open the file qc_singleSubj/qc/index.html, which has been created in
+# To check the QC report, use your web browser to open the file ~/qc_singleSubj/index.html, which has been created in
 # your home directory
 
 # View the rest of the `sct_deepseg` tasks
