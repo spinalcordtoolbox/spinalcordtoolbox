@@ -13,10 +13,11 @@ As described in the :ref:`contrasts` section, SCT has moved towards developing c
    :align: center
    :figwidth: 60%
 
-You can try the ``lesion_ms`` on the sample T2w image using the following command:
+You can try ``lesion_ms`` on the sample T2w image ``single_subject/data/t2_ms/t2.nii.gz``, which you can get by downloading :sct_tutorial_data:`data_ms-lesion-segmentation.zip`. Go to its folder, then run the following commands:
 
 .. code:: sh
 
+   cd ../t2_ms
    # Segment the spinal cord (to be used as input for lesion_ms QC)
    sct_deepseg spinalcord -i t2.nii.gz -qc ~/qc_singleSubj
    # Run sct_deepseg
@@ -24,7 +25,7 @@ You can try the ``lesion_ms`` on the sample T2w image using the following comman
 
 :Input arguments:
     - ``lesion_ms``: Task
-    - ``-i`` : Input T2w image with fake lesion
+    - ``-i`` : Input T2w image
     - ``-qc`` : Directory for Quality Control reporting. QC reports allow us to evaluate the segmentation slice-by-slice
     - ``-qc-seg``: A segmentation used to center-crop the QC axial mosaic. Using the spinal cord segmentation provides a consistent FOV compared to the lesion segmentation.
     - ``-single-fold``: Save processing time by using only a single fold of the model ensemble. Omit this argument for an improved 5-fold soft segmentation at the cost of longer processing time.

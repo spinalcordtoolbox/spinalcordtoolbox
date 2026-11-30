@@ -14,6 +14,6 @@ First, the tutorial shows how to segment lesions from input MRI images. Then, th
 
    lesion-analysis/before-starting
    lesion-analysis/lesion-segmentation-sci
-   lesion-analysis/lesion-segmentation-ms
    lesion-analysis/lesion-metrics
    lesion-analysis/lesion-metrics-template
+   lesion-analysis/lesion-segmentation-ms
