@@ -54,7 +54,9 @@ The table below lists the references for :ref:`sct_deepseg` sub-tasks which have
       - - Karthik EN *et al.* "`Monitoring morphometric drift in lifelong learning segmentation of the spinal cord <https://doi.org/10.1162/IMAG.a.1105>`__" **Imaging Neuroscience** (2026).
         - Bédard S, Karthik EN *et al.* "`Towards contrast-agnostic soft segmentation of the spinal cord. <https://doi.org/10.1016/j.media.2025.103473>`__" **Medical Image Analysis** (2025): 103473.
     * - :ref:`sct_deepseg_sc_epi`
-      - Banerjee R *et al.* "`EPISeg: Automated segmentation of the spinal cord on echo planar images using open-access multi-center data. <https://doi.org/10.1101/2025.01.07.631402>`__" **bioRxiv** (2025): 2025-01.
+      - .. TODO: Update to the published version (Imaging Neuroscience, 2025) once its DOI is confirmed.
+
+        Banerjee R *et al.* "`EPISeg: Automated segmentation of the spinal cord on echo planar images using open-access multi-center data. <https://doi.org/10.1101/2025.01.07.631402>`__" **bioRxiv** (2025): 2025-01.
     * - :ref:`sct_deepseg_gm_sc_7t_t2star`
       - Medina N *et al.* "`2D multi-class model for gray and white matter segmentation of the cervical spinal cord at 7T. <https://doi.org/10.48550/arXiv.2110.06516>`__" **arXiv preprint arXiv:2110.06516** (2021).
     * - :ref:`sct_deepseg_gm_wm_mouse_t1`
