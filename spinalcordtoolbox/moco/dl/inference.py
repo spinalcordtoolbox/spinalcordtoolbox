@@ -26,7 +26,7 @@ from spinalcordtoolbox.utils.fs import tmp_create, rmtree
 
 torch = LazyLoader("torch", globals(), "torch")
 moco_dl_model = LazyLoader("moco_dl_model", globals(), "spinalcordtoolbox.moco.dl.model")
-sc_crop = LazyLoader("sc_crop", globals(), "spinalcordtoolbox.sc_crop")
+sc_crop = LazyLoader("sc_crop", globals(), "spinalcordtoolbox.deepseg.crop")
 
 
 def check_dl_args(argv):
