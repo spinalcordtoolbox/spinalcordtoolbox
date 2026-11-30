@@ -573,9 +573,6 @@ fsleyes t2.nii.gz -cm greyscale t2_lesion_seg.nii.gz -cm red -a 70.0 &
 # sct_crop_image -i "$IMAGE_UNIT1" -m "$IMAGE_SEG" -dilate 30x30x5
 # sct_deepseg lesion_ms_mp2rage -i "$IMAGE_UNIT1" -qc ~/qc_singleSubj
 
-# Return to parent directory
-cd ..
-
 
 # Display results (to easily compare integrity across SCT versions)
 # ===========================================================================================
