@@ -82,6 +82,8 @@ sct_deepseg -h
 # Vertebral labeling (dataset: data_vertebral-labeling)
 # ======================================================================================================================
 
+cd ../t2
+
 # Vertebral disc labeling (using totalspineseg)
 sct_deepseg spine -i t2.nii.gz -qc ~/qc_singleSubj
 
@@ -124,6 +126,8 @@ sct_qc -i t2.nii.gz -s t2_labels_discs.nii.gz -p sct_label_utils -qc ~/qc_single
 
 # Shape-based analysis (dataset: data_shape-metric-computation)
 # ======================================================================================================================
+
+cd ../t2
 
 # Compute cross-sectional area (CSA) of spinal cord and average it across levels C2 and C3
 sct_process_segmentation -i t2_seg.nii.gz -vert 2:3 -discfile t2_totalspineseg_discs.nii.gz -o csa_c2c3.csv
@@ -244,6 +248,8 @@ fsleyes mt1.nii.gz -cm greyscale -a 100.0 label/template/PAM50_t2.nii.gz -cm gre
 # Registering additional contrasts (MT0/MT1 coregistration to compute MTR) (dataset: data_mtr-computation)
 # ======================================================================================================================
 
+cd ../mt
+
 # Segment cord
 sct_deepseg spinalcord -i mt1.nii.gz -qc ~/qc_singleSubj
 
@@ -336,6 +342,8 @@ sct_maths -i t2s_seg.nii.gz -sub t2s_gmseg.nii.gz -thr 0 -o t2s_wmseg.nii.gz
 # Gray matter segmentation (Shape-based analysis and metric extraction) (dataset: data_gm-wm-metric-computation)
 # ======================================================================================================================
 
+cd ../t2s
+
 # Compute cross-sectional area (CSA) of the gray and white matter for all slices in the volume.
 # Note: Here we use the flag -angle-corr 0, because we do not want to correct the computed CSA by the cosine of the
 # angle between the cord centerline and the S-I axis: we assume that slices were acquired orthogonally to the cord.
@@ -354,6 +362,8 @@ sct_extract_metric -i t2s.nii.gz -f t2s_gmseg.nii.gz -method bin -z 2:12 -o t2s_
 
 # Gray matter segmentation (Improving registration results using binary segmentation masks) (dataset: data_improving-registration-with-gm-seg)
 # ======================================================================================================================
+
+cd ../t2s
 
 # Register template->t2s (using warping field generated from template<->t2 registration)
 # Tips: Here we use the WM seg for the iseg/dseg fields in order to account for both the cord and the GM shape.
@@ -379,6 +389,8 @@ sct_register_multimodal -i "${SCT_DIR}/data/PAM50/template/PAM50_t2.nii.gz" -ise
 
 # Atlas-based analysis (Extracting metrics (MTR) in gray/white matter tracts) (dataset: data_atlas-based-analysis)
 # ======================================================================================================================
+
+cd ../mt
 
 # Warp template (again, this time using the GM-informed warping field computed above)
 sct_warp_template -d mt1.nii.gz -w warp_template2mt.nii.gz -a 1 -qc ~/qc_singleSubj
@@ -497,6 +509,8 @@ sct_deepseg spinalcord -i t1_smooth.nii.gz -qc ~/qc_singleSubj
 
 # Visualizing misaligned cords (dataset: data_visualizing-misaligned-cords)
 # ======================================================================================================================
+
+cd ../t1
 
 # Align the spinal cord in the right-left direction using slice-wise translations.
 sct_flatten_sagittal -i t1.nii.gz -s t1_seg.nii.gz
