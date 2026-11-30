@@ -1827,10 +1827,11 @@ def _extract_ortho_panel(fname: str, plane: str, bbox_min: np.ndarray, bbox_max:
     return panel[y0:y1, x0:x1]
 
 
-def _draw_ortho_labels(ax, plane: str, panel_shape: tuple):
+def _draw_ortho_labels(ax, plane: str, panel_shape: tuple, pixel_size: tuple):
     """
     Draw the orientation labels of `plane` (see `_ORTHO_QC_PLANES`) on `ax`, just inside the four edges of
-    a panel of shape `panel_shape` (height, width, in pixels).
+    a panel of shape `panel_shape` (height, width, in pixels), whose pixels have a physical size (mm) of
+    `pixel_size` (vertical, horizontal).
     """
     _, (top, bottom), (left, right) = _ORTHO_QC_PLANES[plane]
     text_args = dict(
@@ -1842,14 +1843,19 @@ def _draw_ortho_labels(ax, plane: str, panel_shape: tuple):
         ],
     )
     h, w = panel_shape
-    # Inset the anchor point a few pixels in from the edge, so the label sits fully
+    # Inset the anchor point in from the edge, so the label sits fully
     # inside the panel instead of being centered on the border (where it would be half
     # cut off) -- no need for xlim/ylim padding (blank margin) or clip_on=False either.
-    inset = max(2, round(0.03 * min(w, h)))
-    ax.text(w / 2, inset, top, ha='center', va='top', **text_args)
-    ax.text(w / 2, h - inset, bottom, ha='center', va='bottom', **text_args)
-    ax.text(inset, h / 2, left, ha='left', va='center', **text_args)
-    ax.text(w - inset, h / 2, right, ha='right', va='center', **text_args)
+    # The inset is computed in mm, so that it's the same on all four sides with anisotropic voxels,
+    # and measured from the panel's edges (at -0.5 and size - 0.5) rather than from its outermost
+    # pixel centers.
+    size_v, size_h = pixel_size
+    inset_mm = max(2 * min(size_v, size_h), 0.03 * min(w * size_h, h * size_v))
+    inset_v, inset_h = inset_mm / size_v - 0.5, inset_mm / size_h - 0.5
+    ax.text(w / 2, inset_v, top, ha='center', va='top', **text_args)
+    ax.text(w / 2, h - 1 - inset_v, bottom, ha='center', va='bottom', **text_args)
+    ax.text(inset_h, h / 2, left, ha='left', va='center', **text_args)
+    ax.text(w - 1 - inset_h, h / 2, right, ha='right', va='center', **text_args)
 
 
 def sct_deepseg_cropbox(
@@ -1893,7 +1899,7 @@ def sct_deepseg_cropbox(
     ) as imgs_to_generate:
         # Extract every panel up front so widths can be derived from their actual aspect ratio
         # (width / height) instead of splitting the figure into equal-width columns: with a fixed
-        # pixel aspect (imshow's aspect=1.0, needed for anatomically-correct proportions), an
+        # pixel aspect (imshow's `aspect`, needed for anatomically-correct proportions), an
         # equal-width column whose shape doesn't match its panel's aspect ratio gets letterboxed
         # by matplotlib -- visible as the empty margins around each slice.
         # Each panel is windowed to the box's own extent (+25% margin for anatomical context)
@@ -1902,10 +1908,15 @@ def sct_deepseg_cropbox(
         # none of which display the full, un-zoomed image either.
         images = {'input': fname_input, 'box': fname_cropbox}
         panels = {name: {} for name in images}
+        # Physical size (mm) of a panel pixel, as (vertical, horizontal)
+        pixel_sizes = {}
         for plane, (orientation, _, _) in _ORTHO_QC_PLANES.items():
             # The box's own extent (in this plane's orientation) determines both the center slice
             # and the crop window, so it's recomputed per plane rather than shared across planes.
-            box_data = Image(fname_cropbox).change_orientation(orientation).data
+            img_box = Image(fname_cropbox).change_orientation(orientation)
+            # Axis 1 is vertical and axis 2 horizontal in every panel (see `_extract_ortho_panel`)
+            pixel_sizes[plane] = (img_box.dim[5], img_box.dim[6])
+            box_data = img_box.data
             coords = np.argwhere(box_data > 0)
             if coords.size == 0:
                 raise ValueError(f"Crop box mask '{fname_cropbox}' is empty — nothing to display.")
@@ -1916,7 +1927,10 @@ def sct_deepseg_cropbox(
 
         # Fix the total width to TARGET_WIDTH_INCH (as every other report does) and derive a shared
         # row height so that each panel's own width (at that height) sums up to the total width.
-        aspect_ratios = {label: p.shape[1] / p.shape[0] for label, p in panels_input.items()}
+        aspect_ratios = {label: (p.shape[1] * pixel_sizes[label][1]) / (p.shape[0] * pixel_sizes[label][0])
+                         for label, p in panels_input.items()}
+        # Height-to-width ratio of a single pixel, for each panel's `imshow`/`set_aspect`
+        pixel_aspects = {label: size_v / size_h for label, (size_v, size_h) in pixel_sizes.items()}
         height_fig = TARGET_WIDTH_INCH / sum(aspect_ratios.values())
         panel_widths = {label: height_fig * ratio for label, ratio in aspect_ratios.items()}
 
@@ -1933,9 +1947,9 @@ def sct_deepseg_cropbox(
             # correct here since row 0 of `panel` is always the panel's own "top" letter, by
             # construction of the per-plane orientation codes in `_ORTHO_QC_PLANES`.
             ax.imshow(equalize_histogram(panel), cmap='gray', origin='upper',
-                      interpolation='none', aspect=1.0)
+                      interpolation='none', aspect=pixel_aspects[label])
             ax.set_title(label, fontsize=6)
-            _draw_ortho_labels(ax, label, panel.shape)
+            _draw_ortho_labels(ax, label, panel.shape, pixel_sizes[label])
             ax.get_xaxis().set_visible(False)
             ax.get_yaxis().set_visible(False)
             x_offset += w_frac
@@ -1963,7 +1977,7 @@ def sct_deepseg_cropbox(
             # Inverted (vs. the background's origin='upper'): row 0 (small y) must map to the top
             # of the panel here too, so the box outline stays aligned with the anatomical image.
             ax.set_ylim(panel.shape[0], 0)
-            ax.set_aspect(1.0)
+            ax.set_aspect(pixel_aspects[label])
             ax.get_xaxis().set_visible(False)
             ax.get_yaxis().set_visible(False)
             x_offset += w_frac
