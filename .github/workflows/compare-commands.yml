@@ -1,0 +1,51 @@
+name: Compare course commands
+
+# Compare the course commands in `batch_single_subject.sh` with the sct_tutorial_data copy, the web tutorials and the
+# course deck. See `scripts/compare_commands.py`, and `scripts/compare_commands_allowlist.yml` for the accepted
+# differences. Slide edits can't trigger a workflow, so it also runs weekly.
+
+on:
+  schedule:
+    - cron: '0 7 * * 1'  # Mondays, 07:00 UTC
+  workflow_dispatch:
+    inputs:
+      sct_ref:
+        description: 'SCT ref holding `batch_single_subject.sh` and the tutorials (default: COURSE_REF)'
+        type: string
+      tutorial_data_ref:
+        description: 'sct_tutorial_data ref holding its copy of the script (default: COURSE_REF)'
+        type: string
+      slides:
+        description: 'Google Slides URL or deck ID, viewable by anyone with the link (default: the course deck)'
+        type: string
+
+env:
+  # The ref compared in both repos when none is given
+  COURSE_REF: master
+
+jobs:
+  compare-commands:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0  # `sct_ref` can be any branch, tag or commit
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies
+        run: pip install python-pptx pyyaml
+
+      - name: Compare commands
+        env:
+          GH_TOKEN: ${{ github.token }}  # sct_tutorial_data is read with `gh api`
+          SCT_REF: ${{ inputs.sct_ref || env.COURSE_REF }}
+          TUTORIAL_DATA_REF: ${{ inputs.tutorial_data_ref || env.COURSE_REF }}
+          SLIDES: ${{ inputs.slides }}
+        run: |
+          python .github/workflows/scripts/compare_commands.py --sct-ref "$SCT_REF" \
+            --tutorial-data-ref "$TUTORIAL_DATA_REF" ${SLIDES:+--slides "$SLIDES"} > report.md && status=0 || status=$?
+          tee -a "$GITHUB_STEP_SUMMARY" < report.md
+          exit $status
