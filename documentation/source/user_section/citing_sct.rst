@@ -65,7 +65,7 @@ The table below lists the references for :ref:`sct_deepseg` sub-tasks which have
     * - :ref:`sct_deepseg_lesion_ms_mp2rage`
       - Medina N *et al.* "`Automatic Multiple Sclerosis Lesion Segmentation in the Spinal Cord on 3T and 7T MP2RAGE images. <https://archive.ismrm.org/2025/0625.html>`__ **ISMRM 2025** (2025).
     * - :ref:`sct_deepseg_rootlets`
-      - - Krejčí K *et al.* "`RootletSeg: Deep learning method for spinal rootlets segmentation across MRI contrasts. <https://doi.org/10.48550/arXiv.2509.16255>`__" **arXiv preprint arXiv:2509.16255** (2025).
+      - - Krejčí K *et al.* "`Segmentation of spinal rootlets across MRI contrasts with RootletSeg. <https://doi.org/10.1038/s41598-026-49164-0>`__" **Scientific Reports** (2026).
         - Valošek J *et al.* "`Automatic segmentation of the spinal cord nerve rootlets. <https://doi.org/10.1162/imag_a_00218>`__" **Imaging Neuroscience** 2 (2024): 1-14.
     * - :ref:`sct_deepseg_tumor_edema_cavity_t1_t2`
       - Lemay A *et al.* "`Automatic multiclass intramedullary spinal cord tumor segmentation on MRI with deep learning. <https://doi.org/10.1016/j.nicl.2021.102766>`__" **NeuroImage: Clinical** 31 (2021): 102766.
