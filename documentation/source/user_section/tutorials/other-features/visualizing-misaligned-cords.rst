@@ -14,18 +14,19 @@ Downloading the files for this tutorial
 
 First, make sure that you have the following files in your working directory:
 
-* ``single_subject/data/t1.nii.gz``: An anatomical spinal cord scan in the T1 contrast.
-* ``single_subject/data/t1_seg.nii.gz``: 3D segmentation of the spinal cord, corresponding to the T1 image.
+* ``single_subject/data/t1/t1.nii.gz``: An anatomical spinal cord scan in the T1 contrast.
+* ``single_subject/data/t1/t1_seg.nii.gz``: 3D segmentation of the spinal cord, corresponding to the T1 image.
 
   You can get these files by downloading :sct_tutorial_data:`data_visualizing-misaligned-cords.zip`.
 
 Running the command
 -------------------
 
-Next, open up your terminal and run the following command:
+Next, open up your terminal, navigate to the ``single_subject/data/t1/`` directory, and run the following command:
 
 .. code::
 
+   cd {PATH_TO_DOWNLOADED_DATA}/single_subject/data/t1/
    sct_flatten_sagittal -i t1.nii.gz -s t1_seg.nii.gz
 
 :Input arguments:
