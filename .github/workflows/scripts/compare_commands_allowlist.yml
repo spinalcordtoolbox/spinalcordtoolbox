@@ -1,0 +1,147 @@
+# Accepted differences between `batch_single_subject.sh` and its copies, for `compare_commands.py`.
+#
+# - `allowed`: differences that can't be fixed.
+# - `course`: differences that the course deck makes on purpose (its own setup steps, and commands it leaves out for
+#   time). These only apply to the slides. Keep this list short.
+#
+# Each entry accepts one kind of difference (`check`: missing | extra | changed | optional | bytes) whose subject
+# matches the `pattern` regex. The subject is the command, or `<script> || <copy>` for `changed`. `where` optionally
+# limits the entry to a copy (tutorial_data | tutorials | slides), a file, a folder (ending in `/`), or a slide
+# (e.g. "slide 192", but slide numbers shift).
+#
+# After its `review_by` date, an entry stops applying and is reported as an error. Unused entries are reported too.
+
+allowed:
+  - id: course-data-setup
+    check: missing
+    pattern: '^(sct_download_data -d sct_course_data|cd "\$SCT_DIR/data/sct_course_data/single_subject/data/")$'
+    where: tutorials
+    reason: >-
+      The script downloads the whole course dataset and enters it once. Each tutorial instead downloads its own zip
+      and has its own `cd` in `before-starting.rst`.
+    owner: jn
+    review_by: 2027-06-30
+
+  - id: multi-subject-tutorial
+    check: extra
+    pattern: '^(cd \{PATH_TO_DOWNLOADED_DATA\}/multi_subject$|sct_download_data -d manual-correction |sct_run_batch )'
+    where: documentation/source/user_section/tutorials/analysis-pipelines-with-sct/
+    reason: >-
+      The "Analysis pipelines" tutorial runs `multi_subject/process_data.sh` with `sct_run_batch`, which is not part
+      of `batch_single_subject.sh`.
+    owner: jn
+    review_by: 2027-06-30
+
+  - id: pam50-update-for-older-sct
+    check: extra
+    pattern: '^sct_download_data -d PAM50$'
+    where: tutorials
+    reason: >-
+      The lumbar and rootlets tutorials ask users of older SCT versions to update PAM50; the course installs a
+      current SCT, so the script doesn't need it.
+    owner: jn
+    review_by: 2027-06-30
+
+course:
+  # Course setup: the deck downloads the data into the home folder and walks into it step by step, while the script
+  # downloads it into `$SCT_DIR/data` and enters it with one `cd`.
+  - id: deck-setup-download
+    check: changed
+    pattern: '^sct_download_data -d sct_course_data \|\| sct_download_data -d sct_course_data -o sct_course_data$'
+    reason: The deck downloads the course data into the current folder; the script uses the default location.
+    owner: jn
+    review_by: 2027-06-30
+
+  - id: deck-setup-cd
+    check: extra
+    pattern: '^cd (~|sct_course_data|single_subject)$'
+    reason: The deck's step-by-step walk into the downloaded course data.
+    owner: jn
+    review_by: 2027-06-30
+
+  - id: script-setup-cd
+    check: missing
+    pattern: '^cd "\$SCT_DIR/data/sct_course_data/single_subject/data/"$'
+    reason: The script's single `cd` into the downloaded course data (see `deck-setup-cd`).
+    owner: jn
+    review_by: 2027-06-30
+
+  - id: shell-basics-cd-demo
+    check: extra
+    pattern: '^cd (dir_name|\.\.)$'
+    reason: Generic `cd dir_name` / `cd ..` example on the "terminal basics" slide; not meant to be run.
+    owner: jn
+    review_by: 2027-06-30
+
+  - id: multi-subject-slides
+    check: extra
+    pattern: '^(cd \.\./\.\./\.\./multi_subject$|sct_download_data -d manual-correction |sct_run_batch )'
+    reason: Same as `multi-subject-tutorial`, for the deck's "Analysis pipelines" slides.
+    owner: jn
+    review_by: 2027-06-30
+
+  # Commands the deck shows differently from the script, on purpose
+  - id: fmri-sc-epi-crop-in-deck
+    check: extra
+    pattern: '^(sct_crop_image -i fmri_moco_mean\.nii\.gz -m mask_fmri\.nii\.gz -b 0|sct_deepseg sc_epi -i fmri_moco_mean_crop\.nii\.gz -qc ~/qc_singleSubj)$'
+    reason: >-
+      Decided on 2026-11-06 not to integrate the `sc_epi` cropping into the script or the tutorials; the deck keeps
+      it as a demonstration.
+    owner: jn
+    review_by: 2027-06-30
+
+  - id: manual-disc-labels-live-in-class
+    check: optional
+    pattern: '^sct_label_utils -i t2\.nii\.gz -create-viewer 3,4,5 -o labels_disc\.nii\.gz '
+    reason: >-
+      Manual disc labeling is done live in class, so the slide is mandatory; the script comments it out because the
+      viewer is interactive.
+    owner: jn
+    review_by: 2027-06-30
+
+  # Commands the deck leaves out for time or course flow
+  - id: deck-skips-labeling-alternatives
+    check: missing
+    pattern: '^(sct_label_vertebrae -i t2\.nii\.gz -s t2_seg\.nii\.gz -c t2 (-discfile|-qc|-initlabel) |sct_label_utils -i t2\.nii\.gz -create-viewer 3 |sct_label_utils -i t2_seg_labeled\.nii\.gz -vert-body 3,9 )'
+    reason: Legacy and manual alternatives to `sct_deepseg spine`, kept (commented out) for the tutorials only.
+    owner: jn
+    review_by: 2027-06-30
+
+  - id: deck-skips-optional-examples
+    check: missing
+    pattern: '^(fsleyes t2_compressed\.nii\.gz &|sct_register_to_template -i t2\.nii\.gz -s t2_seg\.nii\.gz -ldisc t2_totalspineseg_discs\.nii\.gz -c t2|sct_deepseg spinalcord -i "\$IMAGE_UNIT1" |sct_crop_image -i "\$IMAGE_UNIT1" |sct_deepseg lesion_ms_mp2rage )'
+    reason: >-
+      Commented-out examples (manual labeling, large-FOV registration, MP2RAGE without public data) that the tutorials
+      show and the deck leaves out.
+    owner: jn
+    review_by: 2027-06-30
+
+  - id: deck-skips-contrast-agnostic-cropping
+    check: missing
+    pattern: '^(sct_create_mask -i (t1|t2)\.nii\.gz -p centerline,(t1|t2)_seg\.nii\.gz -size 35mm -o mask_(t1|t2)\.nii\.gz|sct_crop_image -i (t1|t2)\.nii\.gz -m mask_(t1|t2)\.nii\.gz|sct_register_multimodal -i t1_crop\.nii\.gz .*algo=dl)'
+    reason: The deck presents the contrast-agnostic registration without its cropping and registration commands.
+    owner: jn
+    review_by: 2027-06-30
+
+  - id: deck-skips-gm-csa-per-level
+    check: missing
+    pattern: '^sct_process_segmentation -i t2s_(gm|wm)seg\.nii\.gz -vert 2:5 -perlevel 1 -o csa_(gm|wm)\.csv '
+    reason: The deck shows per-slice GM/WM CSA only; the per-level CSA is in the tutorial.
+    owner: jn
+    review_by: 2027-06-30
+
+  - id: deck-skips-reused-steps
+    check: missing
+    pattern: '^(sct_deepseg spinalcord -i t2\.nii\.gz|fsleyes mt1\.nii\.gz -cm greyscale -a 100\.0 .* -a 100\.0 &)$'
+    reason: >-
+      Steps the deck doesn't repeat: re-segmenting T2 for fMRI (the T2 segmentation is reused) and viewing the
+      GM-informed template warp (already viewed after the first warp).
+    owner: jn
+    review_by: 2027-06-30
+
+  - id: deck-skips-legacy-lesion-seg
+    check: missing
+    pattern: '^sct_deepseg_lesion -i t2\.nii\.gz -c t2$'
+    reason: The legacy lesion segmentation is only in the tutorial.
+    owner: jn
+    review_by: 2027-06-30
