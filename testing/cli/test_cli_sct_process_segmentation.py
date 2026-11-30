@@ -197,13 +197,13 @@ def test_sct_process_segmentation_check_both_discfile_vertfile(tmp_path):
         assert e.value.code == 2
 
 
-def test_sct_process_segmentation_check_discfile_vertfile_spinallevel(tmp_path):
+def test_sct_process_segmentation_check_discfile_vertfile_spinal_level(tmp_path):
     """ Run sct_process_segmentation with -vertfile and -discfile"""
     filename = str(tmp_path / 'tmp_file_out.csv')
     with pytest.raises(SystemExit) as e:
         sct_process_segmentation.main(argv=['-i', sct_test_path('t2', 't2_seg-manual.nii.gz'),
                                             '-vertfile', sct_test_path('t2', 't2_seg-manual_labeled.nii.gz'),
-                                            '-discfile', sct_test_path('t2', 'labels.nii.gz'), '-spinallevel', sct_test_path('t2', 'labels.nii.gz'), '-o', filename])
+                                            '-discfile', sct_test_path('t2', 'labels.nii.gz'), '-spinal-level-file', sct_test_path('t2', 'labels.nii.gz'), '-o', filename])
         assert e.value.code == 2
 
 
@@ -223,12 +223,12 @@ def test_sct_process_segmentation_check_discfile(tmp_path):
         assert float(row['MEAN(area)']) == pytest.approx(78.58643257836141)
 
 
-def test_sct_process_segmentation_check_spinallevel(tmp_path):
-    """ Run sct_process_segmentation with-spinallevel"""
+def test_sct_process_segmentation_check_spinal_level(tmp_path):
+    """ Run sct_process_segmentation with -spinal-level-file"""
     filename = str(tmp_path / 'tmp_file_out.csv')
     sct_process_segmentation.main(argv=['-i', sct_test_path('t2', 't2_seg-manual.nii.gz'),
                                         '-vert', '1:10', '-perslice', '1',
-                                        '-spinal-level', sct_test_path('t2', 't2_seg-manual_labeled.nii.gz'), '-o', filename])
+                                        '-spinal-level-file', sct_test_path('t2', 't2_seg-manual_labeled.nii.gz'), '-o', filename])
     with open(filename, "r") as csvfile:
         reader = csv.DictReader(csvfile, delimiter=',')
         rows = list(reader)
