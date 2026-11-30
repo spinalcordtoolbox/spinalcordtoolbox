@@ -1974,6 +1974,10 @@ def sct_deepseg_cropbox(
                     (xs.min() - 0.5, ys.min() - 0.5), xs.max() - xs.min() + 1, ys.max() - ys.min() + 1,
                     fill=False, edgecolor='yellow', linewidth=1.5)
                 ax.add_patch(rect)
+            # Draw the labels again here, on top of the outline, which would otherwise hide them
+            # when the box reaches the edge of the image -- they're kept in the background too, so
+            # that they're still visible when the overlay is toggled off in the report.
+            _draw_ortho_labels(ax, label, panel.shape, pixel_sizes[label])
             # Same limits as the background's `imshow` (-0.5 to size - 0.5), to line up with it
             ax.set_xlim(-0.5, panel.shape[1] - 0.5)
             # Inverted (vs. the background's origin='upper'): row 0 (small y) must map to the top
