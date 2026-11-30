@@ -1827,6 +1827,31 @@ def _extract_ortho_panel(fname: str, plane: str, bbox_min: np.ndarray, bbox_max:
     return panel[y0:y1, x0:x1]
 
 
+def _draw_ortho_labels(ax, plane: str, panel_shape: tuple):
+    """
+    Draw the orientation labels of `plane` (see `_ORTHO_QC_PLANES`) on `ax`, just inside the four edges of
+    a panel of shape `panel_shape` (height, width, in pixels).
+    """
+    _, (top, bottom), (left, right) = _ORTHO_QC_PLANES[plane]
+    text_args = dict(
+        color='yellow',
+        fontsize=4,
+        path_effects=[
+            mpl_patheffects.Stroke(linewidth=1, foreground='black'),
+            mpl_patheffects.Normal(),
+        ],
+    )
+    h, w = panel_shape
+    # Inset the anchor point a few pixels in from the edge, so the label sits fully
+    # inside the panel instead of being centered on the border (where it would be half
+    # cut off) -- no need for xlim/ylim padding (blank margin) or clip_on=False either.
+    inset = max(2, round(0.03 * min(w, h)))
+    ax.text(w / 2, inset, top, ha='center', va='top', **text_args)
+    ax.text(w / 2, h - inset, bottom, ha='center', va='bottom', **text_args)
+    ax.text(inset, h / 2, left, ha='left', va='center', **text_args)
+    ax.text(w - inset, h / 2, right, ha='right', va='center', **text_args)
+
+
 def sct_deepseg_cropbox(
     fname_input: str,
     fname_cropbox: str,
@@ -1896,19 +1921,11 @@ def sct_deepseg_cropbox(
         panel_widths = {label: height_fig * ratio for label, ratio in aspect_ratios.items()}
 
         # Background image: the anatomical slices, one per plane
-        text_args = dict(
-            color='yellow',
-            fontsize=4,
-            path_effects=[
-                mpl_patheffects.Stroke(linewidth=1, foreground='black'),
-                mpl_patheffects.Normal(),
-            ],
-        )
         fig = mpl_figure.Figure()
         fig.set_size_inches(TARGET_WIDTH_INCH, height_fig, forward=True)
         mpl_backend_agg.FigureCanvasAgg(fig)
         x_offset = 0.0
-        for label, (_, (top, bottom), (left, right)) in _ORTHO_QC_PLANES.items():
+        for label in _ORTHO_QC_PLANES:
             w_frac = panel_widths[label] / TARGET_WIDTH_INCH
             ax = fig.add_axes((x_offset, 0, w_frac, 1))
             panel = panels_input[label]
@@ -1918,15 +1935,7 @@ def sct_deepseg_cropbox(
             ax.imshow(equalize_histogram(panel), cmap='gray', origin='upper',
                       interpolation='none', aspect=1.0)
             ax.set_title(label, fontsize=6)
-            h, w = panel.shape
-            # Inset the anchor point a few pixels in from the edge, so the label sits fully
-            # inside the panel instead of being centered on the border (where it would be half
-            # cut off) -- no need for xlim/ylim padding (blank margin) or clip_on=False either.
-            inset = max(2, round(0.03 * min(w, h)))
-            ax.text(w / 2, inset, top, ha='center', va='top', **text_args)
-            ax.text(w / 2, h - inset, bottom, ha='center', va='bottom', **text_args)
-            ax.text(inset, h / 2, left, ha='left', va='center', **text_args)
-            ax.text(w - inset, h / 2, right, ha='right', va='center', **text_args)
+            _draw_ortho_labels(ax, label, panel.shape)
             ax.get_xaxis().set_visible(False)
             ax.get_yaxis().set_visible(False)
             x_offset += w_frac
