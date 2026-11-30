@@ -1969,14 +1969,16 @@ def sct_deepseg_cropbox(
             panel = panels_box[label]
             ys, xs = np.where(panel > 0)
             if len(xs):
+                # Outline the outer edges of the box's voxels, which are 0.5 away from their centers
                 rect = mpl_patches.Rectangle(
-                    (xs.min(), ys.min()), xs.max() - xs.min(), ys.max() - ys.min(),
+                    (xs.min() - 0.5, ys.min() - 0.5), xs.max() - xs.min() + 1, ys.max() - ys.min() + 1,
                     fill=False, edgecolor='yellow', linewidth=1.5)
                 ax.add_patch(rect)
-            ax.set_xlim(0, panel.shape[1])
+            # Same limits as the background's `imshow` (-0.5 to size - 0.5), to line up with it
+            ax.set_xlim(-0.5, panel.shape[1] - 0.5)
             # Inverted (vs. the background's origin='upper'): row 0 (small y) must map to the top
             # of the panel here too, so the box outline stays aligned with the anatomical image.
-            ax.set_ylim(panel.shape[0], 0)
+            ax.set_ylim(panel.shape[0] - 0.5, -0.5)
             ax.set_aspect(pixel_aspects[label])
             ax.get_xaxis().set_visible(False)
             ax.get_yaxis().set_visible(False)
