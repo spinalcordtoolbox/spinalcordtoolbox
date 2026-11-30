@@ -441,14 +441,16 @@ sct_extract_metric -i dti_FA.nii.gz -f label/atlas -l 51 -method map -vertfile l
 # Functional MRI (dataset: data_processing-fmri-data)
 # ======================================================================================================================
 
+cd ../fmri
+# Preprocessing steps
+# Average all fMRI time series to make it a 3D volume (needed by the next command)
+sct_maths -i fmri.nii.gz -mean t -o fmri_mean.nii.gz
+
 # the T2 segmentation will be reused, but it can also be generated using the commands below:
 cd ../t2
 sct_deepseg spinalcord -i t2.nii.gz
 
 cd ../fmri
-# Preprocessing steps
-# Average all fMRI time series to make it a 3D volume (needed by the next command)
-sct_maths -i fmri.nii.gz -mean t -o fmri_mean.nii.gz
 # Bring t2 segmentation to fmri space (to create a mask)
 sct_register_multimodal -i ../t2/t2_seg.nii.gz -d fmri_mean.nii.gz -identity 1
 # Create mask at the center of the FOV
