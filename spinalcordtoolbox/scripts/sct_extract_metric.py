@@ -286,7 +286,7 @@ def main(argv: Sequence[str]):
     labels_user = arguments.l
     slices = parse_num_list(arguments.z)
     levels = parse_num_list(arguments.vert)
-    fname_vert_level = arguments.vertfile
+    fname_levels = arguments.vertfile
     perslice = arguments.perslice
     perlevel = arguments.perlevel
 
@@ -357,9 +357,9 @@ def main(argv: Sequence[str]):
     labels = np.concatenate(labels_tmp[:], 3)  # labels: (x,y,z,label)
     # Load vertebral levels
     temp_folder = None
-    if os.path.isfile(fname_vert_level):
+    if os.path.isfile(fname_levels):
         # Extract centerline of vertebral levels
-        im_vertlevel = Image(fname_vert_level)
+        im_vertlevel = Image(fname_levels)
         # Binarize vertebral levels before getting centerline
         im_vertlevel_bin = im_vertlevel.copy()
         im_vertlevel_bin.data[im_vertlevel_bin.data > 0] = 1
@@ -368,22 +368,22 @@ def main(argv: Sequence[str]):
         path_temp = temp_folder.get_path()
         # Extract centerline from segmentation
         im_centerline, _, _, _ = get_centerline(im_vertlevel_bin)
-        fname_ctl = os.path.join(path_temp, add_suffix(os.path.basename(fname_vert_level), '_ctl'))
+        fname_ctl = os.path.join(path_temp, add_suffix(os.path.basename(fname_levels), '_ctl'))
         im_centerline.save(fname_ctl)
-        fname_ctl_levels = os.path.join(path_temp, add_suffix(os.path.basename(fname_vert_level), '_ctl_levels'))
+        fname_ctl_levels = os.path.join(path_temp, add_suffix(os.path.basename(fname_levels), '_ctl_levels'))
         # Mask the centerline with the vertebral levels
-        sct_maths.main(argv=['-i', fname_ctl, '-mul', fname_vert_level, '-o', fname_ctl_levels])
+        sct_maths.main(argv=['-i', fname_ctl, '-mul', fname_levels, '-o', fname_ctl_levels])
         # Use levels on centerline instead
-        fname_vert_level = fname_ctl_levels
+        fname_levels = fname_ctl_levels
     else:
         # The severity of a missing vertlevel file depends on if levels was passed
         message_type = 'error' if levels else 'warning'
         message = ("Cannot aggregate by vert level." if levels else
                    "Vert level information will not be displayed.")
-        printv(f"Vertebral level file {fname_vert_level} does not exist. {message} "
+        printv(f"Vertebral level file {fname_levels} does not exist. {message} "
                f"To use vertebral level information, you may need to run "
                f"`sct_warp_template` to generate the appropriate level file in your working directory.", type=message_type)
-        fname_vert_level = None
+        fname_levels = None
     # Get dimensions of data and labels
     nx, ny, nz = data.data.shape
     nx_atlas, ny_atlas, nz_atlas, nt_atlas = labels.shape
@@ -412,7 +412,7 @@ def main(argv: Sequence[str]):
     for id_label in labels_id_user:
         printv('Estimation for label: ' + label_struc[id_label].name, verbose)
         agg_metric = extract_metric(data, labels=labels, slices=slices, levels=levels, perslice=perslice,
-                                    perlevel=perlevel, fname_vert_level=fname_vert_level, method=method,
+                                    perlevel=perlevel, fname_levels=fname_levels, method=method,
                                     label_struc=label_struc, id_label=id_label, indiv_labels_ids=indiv_labels_ids)
 
         save_as_csv(agg_metric, fname_output, fname_in=fname_data, append=append_csv)

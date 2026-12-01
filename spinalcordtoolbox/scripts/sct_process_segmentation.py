@@ -215,8 +215,8 @@ def get_parser(ascor=False):
         type=int,
         choices=[0, 1],
         default=0,
-        help="Set to 1 to output one metric per vertebral level instead of a single output metric. This flag needs "
-             "to be used with flag `-vert`."
+        help="Set to 1 to output one metric per vertebral/spinal level instead of a single output metric. This flag "
+             "needs to be used with flag `-vert` or `-spinal`."
     )
     optional.add_argument(
         '-angle-corr',
@@ -462,7 +462,7 @@ def main(argv: Sequence[str]):
     # -vert, -vertfile, -discfile, -spinal, -spinal-level-file
     level_column_name: str  # either "VertLevel" or "SpinalLevel"
     levels: list[int] | None
-    fname_levels: str
+    fname_levels: str | None
 
     is_vertebral = (
         arguments.vert is not None or
@@ -514,49 +514,50 @@ def main(argv: Sequence[str]):
                         "information from local PAM50 warped template file (if it exists).")
             fname_levels = os.path.join('.', 'label', 'template', 'PAM50_levels.nii.gz')
 
-    fname_vert_level = fname_levels
     normalize_pam50 = arguments.normalize_PAM50
     temp_folder = None
     spinal_level = is_spinal
 
-    # Make sure that the vertfile exists before processing it
-    if not os.path.isfile(fname_vert_level):
-        logger.warning(f"Vertebral level file {fname_vert_level} does not exist. Vert level information will "
-                       f"not be displayed. To use vertebral level information, specify either -vertfile or -discfile."
-                       f"For generating the required files, please review sct_process_segmentation -h for these arguments.")
-        # Discard the default '-vertfile', so that we don't attempt to find vertebral levels
-        fname_vert_level = None
-        # If `fname_vert_level` is invalid but vert levels are required, raise an error.
+    # Make sure that the vertebral/spinal level file exists before processing it
+    if not os.path.isfile(fname_levels):
+        # Discard the default levels file, so that we don't attempt to find vertebral/spinal levels
+        fname_levels = None
+        relevant_args = "either -vertfile or -discfile" if is_vertebral else "-spinal-level-file"
+        logger.warning(f"{level_column_name} file {fname_levels} does not exist. {level_column_name} information will "
+                       f"not be displayed. To use {level_column_name} information, specify {relevant_args}. "
+                       f"For generating the required files, please review sct_process_segmentation -h.")
+        # If `fname_levels` is invalid but vert/spinal levels are required, raise an error.
         if normalize_pam50:
-            parser.error("Option '-normalize-PAM50' requires a valid vertebral level file ('-vertfile' or '-discfile').")
-        elif levels:
-            parser.error("Option '-vert' requires a valid vertebral level file ('-vertfile' or '-discfile').")
+            parser.error(f"Option '-normalize-PAM50' requires a valid {level_column_name} file ({relevant_args}).")
+        if levels:
+            vert_or_spinal = "-vert" if is_vertebral else "-spinal"
+            parser.error(f"Option '{vert_or_spinal}' requires a valid {level_column_name} file ({relevant_args}).")
 
-    # Vertfile exists, so pre-process it if it's a `-discfile`
-    else:
-        if arguments.discfile is not None:
-            # Copy the input files to the tempdir
-            temp_folder = TempFolder(basename="process-segmentation")
-            path_tmp_seg = temp_folder.copy_from(fname_segmentation)
-            # label the segmentation by default, mimicking the old `-vertfile` workflow
-            path_tmp_ctl = path_tmp_seg
-            # however, if a centerline file is provided by the user, label that instead
-            # we do this to ensure that consistent labeling is used for across multiple calls to
-            # sct_process_segmentation in tandem, for example for `sct_compute_ascor`
-            if arguments.centerline is not None:
-                path_tmp_ctl = temp_folder.copy_from(arguments.centerline)
-            path_tmp_vert_level = temp_folder.copy_from(fname_vert_level)
-            # Project discs labels onto centerline
-            discs_projected = project_centerline(Image(path_tmp_ctl), Image(path_tmp_vert_level))
-            discs_projected.save(add_suffix(path_tmp_vert_level, '_projected'), mutable=True)
-            # Use the projected disc labels to extract a labeled centerline from the input segmentation
-            ctl_projected = label_regions_from_reference(Image(path_tmp_seg), discs_projected, centerline=True)
-            ctl_projected.save(add_suffix(path_tmp_vert_level, '_projected_centerline'), mutable=True)
-            # If requested, save the projected centerline to the same directory as the input discfile
-            if verbose == 2:
-                copy(ctl_projected.absolutepath, os.path.dirname(os.path.abspath(fname_vert_level)))
-            # Overwrite the input argument so that the labeled centerline (in the tmpdir) is used from now on
-            fname_vert_level = ctl_projected.absolutepath
+    # Pre-process `fname_levels` if it's a `-discfile`
+    if fname_levels is not None and arguments.discfile is not None:
+        # Copy the input files to the tempdir
+        temp_folder = TempFolder(basename="process-segmentation")
+        path_tmp_seg = temp_folder.copy_from(fname_segmentation)
+        # label the segmentation by default, mimicking the old `-vertfile` workflow
+        path_tmp_ctl = path_tmp_seg
+        # however, if a centerline file is provided by the user, label that instead
+        # we do this to ensure that consistent labeling is used for across multiple calls to
+        # sct_process_segmentation in tandem, for example for `sct_compute_ascor`
+        if arguments.centerline is not None:
+            path_tmp_ctl = temp_folder.copy_from(arguments.centerline)
+        path_tmp_levels = temp_folder.copy_from(fname_levels)
+        # Project discs labels onto centerline
+        discs_projected = project_centerline(Image(path_tmp_ctl), Image(path_tmp_levels))
+        discs_projected.save(add_suffix(path_tmp_levels, '_projected'), mutable=True)
+        # Use the projected disc labels to extract a labeled centerline from the input segmentation
+        ctl_projected = label_regions_from_reference(Image(path_tmp_seg), discs_projected, centerline=True)
+        ctl_projected.save(add_suffix(path_tmp_levels, '_projected_centerline'), mutable=True)
+        # If requested, save the projected centerline to the same directory as the input discfile
+        if verbose == 2:
+            copy(ctl_projected.absolutepath, os.path.dirname(os.path.abspath(fname_levels)))
+        # Overwrite the input argument so that the labeled centerline (in the tmpdir) is used from now on
+        fname_levels = ctl_projected.absolutepath
+
     perlevel = bool(arguments.perlevel)
     slices = arguments.z
     perslice = bool(arguments.perslice)
@@ -616,21 +617,21 @@ def main(argv: Sequence[str]):
                                          verbose=verbose,
                                          remove_temp_files=arguments.r)
     if normalize_pam50:
-        if arguments.spinal_level_file is not None:
-            fname_vert_level_PAM50 = os.path.join(__data_dir__, 'PAM50', 'template', 'PAM50_spinal_levels.nii.gz')
-        else:
-            fname_vert_level_PAM50 = os.path.join(__data_dir__, 'PAM50', 'template', 'PAM50_levels.nii.gz')
+        if is_vertebral:
+            fname_levels_PAM50 = os.path.join(__data_dir__, 'PAM50', 'template', 'PAM50_levels.nii.gz')
+        elif is_spinal:
+            fname_levels_PAM50 = os.path.join(__data_dir__, 'PAM50', 'template', 'PAM50_spinal_levels.nii.gz')
         metrics_native_space = metrics  # Save metrics in native space to use them for HOG angle QC
-        metrics_PAM50_space = interpolate_metrics(metrics, fname_vert_level_PAM50, fname_vert_level)
-        if not levels:  # If no levels -vert were specified by user
+        metrics_PAM50_space = interpolate_metrics(metrics, fname_levels_PAM50, fname_levels)
+        if not levels:  # If no levels -vert or -spinal were specified by user
             if verbose == 2:
-                # Get all available vertebral levels from PAM50 template to only include slices from available levels in .csv file
-                levels = Image(fname_vert_level_PAM50).getNonZeroValues()
+                # Get all available vertebral/spinal levels from PAM50 template to only include slices from available levels in .csv file
+                levels = Image(fname_levels_PAM50).getNonZeroValues()
             else:
-                # Get all available vertebral levels to only include slices from available levels in .csv file
-                levels = Image(fname_vert_level).getNonZeroValues()
+                # Get all available vertebral/spinal levels to only include slices from available levels in .csv file
+                levels = Image(fname_levels).getNonZeroValues()
         metrics = metrics_PAM50_space  # Set metrics to the metrics in PAM50 space to use instead
-        fname_vert_level = fname_vert_level_PAM50  # Set vertebral levels to PAM50
+        fname_levels = fname_levels_PAM50  # Set vertebral/spinal levels to PAM50
     if fname_pmj is not None:
         im_ctl, mask, slices, centerline, length_from_pmj = get_slices_for_pmj_distance(fname_segmentation, fname_pmj,
                                                                                         distance_pmj, extent_pmj,
@@ -650,14 +651,14 @@ def main(argv: Sequence[str]):
             metrics_agg[key] = aggregate_per_slice_or_level(metrics[key], slices=slices,
                                                             levels=levels,
                                                             distance_pmj=distance_pmj, perslice=perslice,
-                                                            perlevel=perlevel, fname_vert_level=fname_vert_level, spinal_level=spinal_level,
+                                                            perlevel=perlevel, fname_levels=fname_levels, spinal_level=spinal_level,
                                                             group_funcs=(('SUM', func_sum),), length_pmj=length_from_pmj)
         else:
             # For other metrics, we compute the average and standard deviation across slices
             metrics_agg[key] = aggregate_per_slice_or_level(metrics[key], slices=slices,
                                                             levels=levels,
                                                             distance_pmj=distance_pmj, perslice=perslice,
-                                                            perlevel=perlevel, fname_vert_level=fname_vert_level, spinal_level=spinal_level,
+                                                            perlevel=perlevel, fname_levels=fname_levels, spinal_level=spinal_level,
                                                             group_funcs=group_funcs, length_pmj=length_from_pmj)
     metrics_agg_merged = merge_dict(metrics_agg)
     # Normalize CSA values (MEAN(area))
