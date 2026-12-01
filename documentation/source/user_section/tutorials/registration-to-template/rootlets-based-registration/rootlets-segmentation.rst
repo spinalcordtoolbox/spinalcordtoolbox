@@ -11,12 +11,11 @@ Run the following command to segment the spinal nerve rootlets from the input im
 
 .. code:: sh
 
-   sct_deepseg rootlets -i t2.nii.gz -o t2_rootlets.nii.gz -qc ~/qc_singleSubj
+   sct_deepseg rootlets -i t2.nii.gz -qc ~/qc_singleSubj
 
 :Input arguments:
     - ``rootlets`` : Task to perform. In our case, we use the ``rootlets`` task.
     - ``-i`` : Input T2w image
-    - ``-o`` : Output file name for the rootlets segmentation
     - ``-qc`` : Directory for Quality Control reporting. QC reports allow us to evaluate the segmentation slice-by-slice
 
 :Output files/folders:
