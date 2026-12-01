@@ -23,3 +23,20 @@ Here, we will use the registered PAM50 template to extract and aggregate values 
 .. csv-table:: ``fa_in_wm.csv``: FA values in white matter across vertebral levels
    :file: fa_in_wm.csv
    :header-rows: 1
+
+Normalizing FA to the PAM50 template
+====================================
+
+To compare values across subjects, you can also extract FA for each slice and interpolate the values into the slices of the PAM50 template.
+
+.. code:: sh
+
+   sct_extract_metric -i dti_FA.nii.gz -f label/atlas \
+                      -l 51 -method map \
+                      -vertfile label/template/PAM50_levels.nii.gz -perslice 1 -normalize-PAM50 1 \
+                      -o fa_in_wm_PAM50.csv
+
+:Input arguments:
+   - ``-perslice``: Extract the metrics for each slice.
+   - ``-normalize-PAM50``: Interpolate the per-slice values into PAM50 anatomical dimensions, using the vertebral levels in ``-vertfile``. Requires ``-vertfile`` and ``-perslice 1``.
+   - ``-o`` : The name of the output file.
