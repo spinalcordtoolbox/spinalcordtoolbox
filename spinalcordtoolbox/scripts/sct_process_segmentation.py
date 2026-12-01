@@ -194,6 +194,15 @@ def get_parser(ascor=False):
         """),
     )
     optional.add_argument(
+        '-spinal',
+        metavar=Metavar.str,
+        type=parse_num_list,
+        default='',
+        help="Spinal levels to compute the metrics across. Example: 2:9 for C2 to T2. If you also specify a range of "
+             "slices with flag `-z`, the intersection between the specified slices and spinal levels will be "
+             "considered."
+    )
+    optional.add_argument(
         '-spinal-level-file',
         metavar=Metavar.str,
         help=textwrap.dedent("""
@@ -448,36 +457,62 @@ def main(argv: Sequence[str]):
 
     file_out = os.path.abspath(arguments.o)
     append = bool(arguments.append)
-    levels = arguments.vert
-    fname_vert_level = None
+
+    is_vertebral = (
+        arguments.vert is not None or
+        arguments.vertfile is not None or
+        arguments.discfile is not None
+    )
+    is_spinal = (
+        arguments.spinal is not None or
+        arguments.spinal_level_file is not None
+    )
+    if is_vertebral and is_spinal:
+        # explicit conflict
+        parser.error(
+            "Vertebral level arguments (-vert, -vertfile, -discfile) are incompatible with spinal level arguments "
+            "(-spinal, -spinal-level-file). Please choose only one of the two groups."
+        )
+    elif is_spinal:
+        # explicitly spinal
+        level_column_name = "SpinalLevel"
+        levels = arguments.spinal
+        if arguments.spinal_level_file is not None:
+            fname_levels = arguments.spinal_level_file
+        else:
+            logger.info("No -spinal-level-file argument provided. Attempting to get SpinalLevel "
+                        "information from local PAM50 warped template file (if it exists).")
+            fname_levels = os.path.join('.', 'label', 'template', 'PAM50_spinal_levels.nii.gz')
+    else:
+        # explicitly vertebral, or implicit default
+        is_vertebral = True
+        level_column_name = "VertLevel"
+        levels = arguments.vert
+        if arguments.vertfile is not None and arguments.discfile is not None:
+            parser.error(
+                "Multiple vertebral file arguments specified. Please choose only one of -vertfile or -discfile."
+            )
+        elif arguments.vertfile is not None:
+            warn(
+                stylize(
+                    "`-vertfile flag` is deprecated, and will be removed in a future version of SCT. Please use "
+                    "`-discfile` instead (single-voxel labels identifying the intervertebral discs).", ["Red", "Bold"]
+                ), DeprecationWarning
+            )
+            sleep(3)  # Give the user 3 seconds to read the message
+            fname_levels = arguments.vertfile
+        elif arguments.discfile is not None:
+            fname_levels = arguments.discfile
+        else:
+            logger.info("No -vertfile/-discfile argument provided. Attempting to get VertLevel "
+                        "information from local PAM50 warped template file (if it exists).")
+            fname_levels = os.path.join('.', 'label', 'template', 'PAM50_levels.nii.gz')
+
+    fname_vert_level = fname_levels
     normalize_pam50 = arguments.normalize_PAM50
     temp_folder = None
-    spinal_level = False
-    # make sure we have a valid VertLevel file (used for aggregation + VertLevel column)
-    vertlevel_args = ["vertfile", "discfile", "spinal-level"]
-    vertlevel_args_user = [arg for arg in vertlevel_args
-                           if getattr(arguments, arg.replace("-", "_")) is not None]
-    if len(vertlevel_args_user) > 1:
-        parser.error(f"Multiple vertlevel file arguments specified (-{', -'.join(vertlevel_args_user)}). "
-                     f"Please choose only 1 of the following {len(vertlevel_args)} arguments: -{', -'.join(vertlevel_args)}.")
-    elif arguments.spinal_level_file is not None:
-        fname_vert_level = arguments.spinal_level_file
-        spinal_level = True
-    elif arguments.discfile is not None:
-        fname_vert_level = arguments.discfile
-    elif arguments.vertfile is not None:
-        fname_vert_level = arguments.vertfile
-        warn(
-            stylize(
-                "`-vertfile flag` is deprecated, and will be removed in a future version of SCT. Please use "
-                "`-discfile` instead (single-voxel labels identifying the intervertebral discs).", ["Red", "Bold"]
-            ), DeprecationWarning
-        )
-        sleep(3)  # Give the user 3 seconds to read the message
-    else:
-        logger.info("No -vertfile/-discfile argument provided. Attempting to get VertLevel "
-                    "information from local PAM50 warped template file (if it exists).")
-        fname_vert_level = os.path.join('.', 'label', 'template', 'PAM50_levels.nii.gz')
+    spinal_level = is_spinal
+
     # Make sure that the vertfile exists before processing it
     if not os.path.isfile(fname_vert_level):
         logger.warning(f"Vertebral level file {fname_vert_level} does not exist. Vert level information will "
