@@ -516,7 +516,6 @@ def main(argv: Sequence[str]):
 
     normalize_pam50 = arguments.normalize_PAM50
     temp_folder = None
-    spinal_level = is_spinal
 
     # Make sure that the vertebral/spinal level file exists before processing it
     if not os.path.isfile(fname_levels):
@@ -651,14 +650,16 @@ def main(argv: Sequence[str]):
             metrics_agg[key] = aggregate_per_slice_or_level(metrics[key], slices=slices,
                                                             levels=levels,
                                                             distance_pmj=distance_pmj, perslice=perslice,
-                                                            perlevel=perlevel, fname_levels=fname_levels, spinal_level=spinal_level,
+                                                            perlevel=perlevel, fname_levels=fname_levels,
+                                                            level_column_name=level_column_name,
                                                             group_funcs=(('SUM', func_sum),), length_pmj=length_from_pmj)
         else:
             # For other metrics, we compute the average and standard deviation across slices
             metrics_agg[key] = aggregate_per_slice_or_level(metrics[key], slices=slices,
                                                             levels=levels,
                                                             distance_pmj=distance_pmj, perslice=perslice,
-                                                            perlevel=perlevel, fname_levels=fname_levels, spinal_level=spinal_level,
+                                                            perlevel=perlevel, fname_levels=fname_levels,
+                                                            level_column_name=level_column_name,
                                                             group_funcs=group_funcs, length_pmj=length_from_pmj)
     metrics_agg_merged = merge_dict(metrics_agg)
     # Normalize CSA values (MEAN(area))
@@ -676,7 +677,6 @@ def main(argv: Sequence[str]):
         data_subject['inter-BV_sex'] = data_subject['brain-volume']*data_subject['sex']
         for line in metrics_agg_merged.values():
             line['MEAN(area)'] = normalize_csa(line['MEAN(area)'], data_predictors, data_subject)
-    level_column_name = "SpinalLevel" if spinal_level else "VertLevel"
     save_as_csv(metrics_agg_merged, file_out, level_column_name, fname_in=fname_segmentation, append=append)
 
     # QC report (only for PMJ-based CSA)

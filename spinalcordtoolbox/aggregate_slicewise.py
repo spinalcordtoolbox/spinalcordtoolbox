@@ -255,7 +255,7 @@ def func_wa(data, mask=None, map_clusters=None):
 
 
 def aggregate_per_slice_or_level(metric, mask=None, slices=[], levels=[], distance_pmj=None, perslice=None,
-                                 perlevel=False, fname_levels=None, spinal_level=False, group_funcs=(('MEAN', func_wa),), map_clusters=None, length_pmj=None):
+                                 perlevel=False, fname_levels=None, level_column_name="VertLevel", group_funcs=(('MEAN', func_wa),), map_clusters=None, length_pmj=None):
     """
     The aggregation will be performed along the last dimension of 'metric' ndarray.
 
@@ -361,7 +361,6 @@ def aggregate_per_slice_or_level(metric, mask=None, slices=[], levels=[], distan
             agg_metric[slicegroup]['DistancePMJ'] = None
 
         # add level info
-        level_column_name = "SpinalLevel" if spinal_level else "VertLevel"
         if levelgroups is None:
             agg_metric[slicegroup][level_column_name] = None
         else:
