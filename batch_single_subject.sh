@@ -534,7 +534,7 @@ sct_deepseg_lesion -i t2.nii.gz -c t2
 
 # Segment the spinal nerve rootlets
 cd ../t2/
-sct_deepseg rootlets -i t2.nii.gz -o t2_rootlets.nii.gz -qc ~/qc_singleSubj
+sct_deepseg rootlets -i t2.nii.gz -qc ~/qc_singleSubj
 # Check results using FSLeyes
 fsleyes t2.nii.gz -cm greyscale t2_rootlets.nii.gz -cm subcortical -a 70.0 &
 # Rootlets-based registration
