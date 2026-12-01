@@ -753,16 +753,16 @@ def main(argv: Sequence[str]):
     # The logic below sets these three variables from the arguments
     # -vert, -vertfile, -discfile, -spinal, -spinal-level-file
     level_column_name: str  # either "VertLevel" or "SpinalLevel"
-    levels: list[int] | None
+    levels: list[int]
     fname_levels: str | None
 
     is_vertebral = (
-        arguments.vert is not None or
+        arguments.vert != [] or
         arguments.vertfile is not None or
         arguments.discfile is not None
     )
     is_spinal = (
-        arguments.spinal is not None or
+        arguments.spinal != [] or
         arguments.spinal_level_file is not None
     )
     if is_vertebral and is_spinal:
