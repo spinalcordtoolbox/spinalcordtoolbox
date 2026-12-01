@@ -458,6 +458,12 @@ def main(argv: Sequence[str]):
     file_out = os.path.abspath(arguments.o)
     append = bool(arguments.append)
 
+    # The logic below sets these three variables from the arguments
+    # -vert, -vertfile, -discfile, -spinal, -spinal-level-file
+    level_column_name: str  # either "VertLevel" or "SpinalLevel"
+    levels: list[int] | None
+    fname_levels: str
+
     is_vertebral = (
         arguments.vert is not None or
         arguments.vertfile is not None or
