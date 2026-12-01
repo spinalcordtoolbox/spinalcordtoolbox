@@ -29,7 +29,7 @@ def centerline2roi(fname_image, folder_output='.', verbose=0):
     """
     # TODO: change folder_output to fname_out
     path_data, file_data, ext_data = extract_fname(fname_image)
-    fname_output = file_data + '.roi'
+    fname_output = f'{file_data}.roi'
 
     date_now = datetime.datetime.now()
     ROI_TEMPLATE = 'Begin Marker ROI\n' \
@@ -68,22 +68,23 @@ def centerline2roi(fname_image, folder_output='.', verbose=0):
     return fname_output
 
 
-def detect_centerline(img, contrast, remove_temp_files=1):
+def detect_centerline(img, contrast, remove_temp_files=1, verbose=0):
     """Detect spinal cord centerline using OptiC.
 
     :param img: input Image() object.
     :param contrast: str: The type of contrast. Will define the path to Optic model.
     :param remove_temp_files: int: Whether to remove temporary files. 0 = no, 1 = yes.
+    :param verbose int: Whether to show verbose logging messages.
     :returns: Image(): Output centerline
     """
 
     # Fetch path to Optic model based on contrast
-    optic_models_path = sct_dir_local_path('data', 'optic_models', '{}_model'.format(contrast))
+    optic_models_path = sct_dir_local_path('data', 'optic_models', f'{contrast}_model')
 
     logger.debug('Detecting the spinal cord using OptiC')
     img_orientation = img.orientation
 
-    temp_folder = TempFolder(basename="optic-detect-centerline")
+    temp_folder = TempFolder(basename="optic-detect-centerline", verbose=verbose)
     temp_folder.chdir()
 
     # convert image data type to int16, as required by opencv (backend in OptiC)
@@ -106,11 +107,11 @@ def detect_centerline(img, contrast, remove_temp_files=1):
     # reorient the input image to RPI + convert to .nii
     img_int16.change_orientation('RPI')
     file_img = 'img_rpi_uint16'
-    img_int16.save(file_img + '.nii')
+    img_int16.save(f'{file_img}.nii')
 
     # call the OptiC method to generate the spinal cord centerline
     optic_input = file_img
-    optic_filename = file_img + '_optic'
+    optic_filename = f'{file_img}_optic'
     os.environ["FSLOUTPUTTYPE"] = "NIFTI_PAIR"
     cmd_optic = [
         'isct_spine_detect',
@@ -125,7 +126,7 @@ def detect_centerline(img, contrast, remove_temp_files=1):
     run_proc(cmd_optic, is_sct_binary=True, verbose=0)
 
     # convert .img and .hdr files to .nii.gz
-    img_ctl = Image(file_img + '_optic_ctr.hdr')
+    img_ctl = Image(f'{file_img}_optic_ctr.hdr')
     img_ctl.change_orientation(img_orientation)
 
     # return to initial folder

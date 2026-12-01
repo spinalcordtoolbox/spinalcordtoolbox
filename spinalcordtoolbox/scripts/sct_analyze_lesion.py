@@ -5,6 +5,7 @@
 # Copyright (c) 2014 Polytechnique Montreal <www.neuro.polymtl.ca>
 # License: see the file LICENSE
 
+import argparse
 import os
 import sys
 import pickle
@@ -15,7 +16,7 @@ import numpy as np
 from skimage.measure import label
 from scipy.ndimage import center_of_mass
 
-from spinalcordtoolbox.image import Image, rpi_slice_to_orig_orientation
+from spinalcordtoolbox.image import Image, rpi_slice_to_orig_orientation, orig_orientation_to_rpi_slice
 from spinalcordtoolbox.centerline.core import ParamCenterline, get_centerline
 from spinalcordtoolbox.metadata import read_label_file
 from spinalcordtoolbox.utils.shell import SCTArgumentParser, Metavar, ActionCreateFolder, display_viewer_syntax
@@ -99,6 +100,25 @@ def get_parser():
         action=ActionCreateFolder,
         default='.')
     optional.add_argument(
+        '-slice',
+        help=textwrap.dedent("""
+            Axial slice number (in the S-I axis), e.g., corresponding to the Neurological Level of Injury (NLI).
+            This is useful when no lesion is apparent in the image but you still need to quantify tissue bridges. In that case, the midsagittal spinal cord A-P diameter measured at this slice is used as a proxy for the tissue bridges (requires `-s`).
+            Note: This option can only be used when no lesion is present in the input mask (`-m`).
+            Note: The slice number should be in the same orientation as the input image.
+        """),  # noqa: E501 (line too long)
+        metavar=Metavar.int,
+        type=int,
+        default=None
+    )
+    optional.add_argument(
+        # Hidden alias kept only for backwards compatibility with SCT 7.3
+        '-nli-slice',
+        dest='slice',
+        type=int,
+        help=argparse.SUPPRESS,
+    )
+    optional.add_argument(
         '-qc',
         metavar=Metavar.folder,
         action=ActionCreateFolder,
@@ -114,6 +134,11 @@ def get_parser():
         metavar=Metavar.str,
         help="If provided, this string will be mentioned in the QC report as the subject the process was run on."
     )
+    optional.add_argument(
+        '-qc-contrast',
+        metavar=Metavar.str,
+        help="If provided, this string will be mentioned in the QC report as the contrast the process was run on."
+    )
 
     # Arguments which implement shared functionality
     parser.add_common_args()
@@ -123,11 +148,15 @@ def get_parser():
 
 
 class AnalyzeLesion:
-    def __init__(self, fname_mask, fname_sc, fname_ref, path_template, path_ofolder, perslice, verbose):
+    def __init__(self, fname_mask, fname_sc, fname_ref, path_template, path_ofolder, perslice, nli_slice, verbose):
         self.fname_mask = fname_mask
         # NB: We use `_RPI` to distinguish from the slice values that get output to the user (in original orientation)
-        self.interpolated_midsagittal_slice_RPI = None  # target float sagittal slice number used for the interpolation
-        self.interpolation_slices_RPI = None            # sagittal slices used for the interpolation
+        self.interpolated_midsagittal_slice_RPI = None   # target float sagittal slice number used for the interpolation
+        self.interpolation_slices_RPI = None             # sagittal slices used for the interpolation
+        self.nli_slice = nli_slice                       # user-provided NLI slice number (in original orientation)
+        self.nli_slice_RPI = (None if nli_slice is None  # user-provided NLI slice number (in RPI orientation)
+                              else orig_orientation_to_rpi_slice(nli_slice, Image(fname_mask)))
+        self.lesion_count = 0                            # used to skip QC if no lesion is found
         self.fname_sc = fname_sc
         self.fname_ref = fname_ref
         self.path_template = path_template
@@ -142,7 +171,7 @@ class AnalyzeLesion:
             if set(np.unique(Image(fname_mask).data)) == set([0.0]):
                 printv('WARNING: Empty masked image', self.verbose, 'warning')
             else:
-                printv("ERROR input file %s is not binary file with 0 and 1 values" % fname_mask, 1, 'error')
+                printv(f"ERROR input file {fname_mask} is not binary file with 0 and 1 values", 1, 'error')
 
         if fname_sc is not None:
             if not Image(fname_mask).dim[0:3] == Image(fname_sc).dim[0:3]:
@@ -152,13 +181,13 @@ class AnalyzeLesion:
         self.tmp_dir = tmp_create(basename="analyze-lesion")  # path to tmp directory
 
         # lesion file where each lesion has a different value
-        self.fname_label = extract_fname(self.fname_mask)[1] + '_label' + extract_fname(self.fname_mask)[2]
+        self.fname_label = f'{extract_fname(self.fname_mask)[1]}_label{extract_fname(self.fname_mask)[2]}'
 
         # initialization of measure sheet
         measure_lst = ['label'] + self.measure_keys
         if self.fname_ref is not None:
             for measure in ['mean', 'std']:
-                measure_lst.append(measure + '_' + extract_fname(self.fname_ref)[1])
+                measure_lst.append(f'{measure}_{extract_fname(self.fname_ref)[1]}')
         measure_dct = {}
         for column in measure_lst:
             measure_dct[column] = None
@@ -180,8 +209,8 @@ class AnalyzeLesion:
         self.distrib_matrix_dct = {}
 
         # output names
-        self.pickle_name = extract_fname(self.fname_mask)[1] + '_analysis.pkl'
-        self.excel_name = extract_fname(self.fname_mask)[1] + '_analysis.xlsx'
+        self.pickle_name = f'{extract_fname(self.fname_mask)[1]}_analysis.pkl'
+        self.excel_name = f'{extract_fname(self.fname_mask)[1]}_analysis.xlsx'
 
     def analyze(self):
         self.ifolder2tmp()
@@ -222,7 +251,7 @@ class AnalyzeLesion:
         printv('\nSave results files...', self.verbose, 'normal')
         printv('\n... measures saved in the files:', self.verbose, 'normal')
         for file_ in [self.fname_label, self.excel_name, self.pickle_name]:
-            printv('\n  - ' + os.path.join(self.path_ofolder, file_), self.verbose, 'normal')
+            printv(f'\n  - {os.path.join(self.path_ofolder, file_)}', self.verbose, 'normal')
             copy(os.path.join(self.tmp_dir, file_), os.path.join(self.path_ofolder, file_))
 
     def pack_measures(self):
@@ -260,12 +289,10 @@ class AnalyzeLesion:
         total_length = np.round(np.sum(self.measure_pd['length [mm]']), 2)
         # Take max width across lesions --> max
         max_width = np.round(np.max(self.measure_pd['width [mm]']), 2)
-        lesion_count = len(self.measure_pd['volume [mm3]'].values)
-
-        printv('\nTotal volume = ' + str(total_volume) + ' mm^3', self.verbose, 'info')
-        printv('Total length = ' + str(total_length) + ' mm', self.verbose, 'info')
-        printv('Max width = ' + str(max_width) + ' mm', self.verbose, 'info')
-        printv('Lesion count = ' + str(lesion_count), self.verbose, 'info')
+        printv(f'\nTotal volume = {total_volume} mm^3', self.verbose, 'info')
+        printv(f'Total length = {total_length} mm', self.verbose, 'info')
+        printv(f'Max width = {max_width} mm', self.verbose, 'info')
+        printv(f'Lesion count = {self.lesion_count}', self.verbose, 'info')
 
     def reorient(self):
         if not self.orientation == 'RPI':
@@ -281,8 +308,8 @@ class AnalyzeLesion:
             mean_cur, std_cur = np.mean(im_ref[np.where(im_label_data_cur)]), np.std(im_ref[np.where(im_label_data_cur)])
 
             label_idx = self.measure_pd[self.measure_pd.label == lesion_label].index
-            self.measure_pd.loc[label_idx, 'mean_' + extract_fname(self.fname_ref)[1]] = mean_cur
-            self.measure_pd.loc[label_idx, 'std_' + extract_fname(self.fname_ref)[1]] = std_cur
+            self.measure_pd.loc[label_idx, f'mean_{extract_fname(self.fname_ref)[1]}'] = mean_cur
+            self.measure_pd.loc[label_idx, f'std_{extract_fname(self.fname_ref)[1]}'] = std_cur
             file_ref = extract_fname(self.fname_ref)[1]
             printv(
                 f'Mean+/-std of lesion #{lesion_label} in {file_ref} file: {mean_cur:.2f}+/-{std_cur:.2f}',
@@ -333,7 +360,7 @@ class AnalyzeLesion:
 
         # Save the maximum axial damage ratio
         self.measure_pd.loc[idx, 'max_axial_damage_ratio []'] = maximum_axial_damage_ratio
-        printv('  Maximum axial damage ratio: ' + str(np.round(maximum_axial_damage_ratio, 2)),
+        printv(f'  Maximum axial damage ratio: {np.round(maximum_axial_damage_ratio, 2)}',
                self.verbose, type='info')
 
     def _compute_tissue_bridge_ratio(self, idx):
@@ -364,10 +391,16 @@ class AnalyzeLesion:
         printv(f'  Midsagittal ventral bridge ratio: {ventral_bridge_ratio:.2f} %',
                self.verbose, type='info')
 
-    def _measure_interpolated_tissue_bridges(self, tissue_bridges_df, p_lst, idx):
+    def _measure_interpolated_tissue_bridges(self, tissue_bridges_df, p_lst, idx, im_lesion_data, im_sc_data):
         """
         Compute the interpolated tissue bridges. These bridges are computed from two sagittal slices, which are
         interpolated to the midsagittal slice.
+
+        :param tissue_bridges_df: DataFrame with tissue bridges for each sagittal and axial slice
+        :param p_lst: list, pixel size of the lesion
+        :param idx: int, index of the lesion
+        :param im_lesion_data: 3D numpy array: mask of the lesion (RPI orientation)
+        :param im_sc_data: 3D numpy array: mask of the spinal cord (RPI orientation)
         """
         # Interpolated tissue bridges
         interpolated_dorsal_bridge_width_mm = {}
@@ -378,12 +411,38 @@ class AnalyzeLesion:
         axial_slices = np.unique(tissue_bridges_df[tissue_bridges_df['sagittal_slice'].isin(self.interpolation_slices_RPI)]
                                  ['axial_slice'])
 
-        # If there are no axial slices, it means that the current lesion is not captured on the sagittal slices used
-        # for the interpolation. In this case, we will not compute the interpolated tissue bridges.
+        # If there are no axial slices, it means that the current lesion is not captured on the two sagittal slices used
+        # for the interpolation (i.e., the lesion is parasagittal). In this case, we use the spinal cord A-P diameter
+        # as a proxy for the tissue bridges, as done in manual measurements.
         if len(axial_slices) == 0:
-            self.measure_pd.loc[idx, 'interpolated_dorsal_bridge_width [mm]'] = np.nan
-            self.measure_pd.loc[idx, 'interpolated_ventral_bridge_width [mm]'] = np.nan
-            self.measure_pd.loc[idx, 'interpolated_total_bridge_width [mm]'] = np.nan
+            # Get all axial slices (S-I direction) with the lesion
+            axial_lesion_slices = np.unique(np.where(im_lesion_data)[2])  # [2] --> S-I direction in RPI
+
+            # Compute the spinal cord A-P diameter for each axial slice with lesion at the midsagittal slice
+            sc_ap_diameter_mm = {
+                axial_slice: diameter
+                for axial_slice in axial_lesion_slices
+                if (diameter := self._compute_sc_ap_diameter_at_axial_slice(im_sc_data, axial_slice, p_lst)) is not None
+            }
+
+            # Use the minimum A-P diameter as the total bridge width
+            # For dorsal and ventral, we split it in half as we don't know the actual lesion location
+            # If we can't compute the A-P diameter, fall back to NaN
+            diameter = min(sc_ap_diameter_mm.values(), default=np.nan)
+            self.measure_pd.loc[idx, 'interpolated_dorsal_bridge_width [mm]'] = width_dorsal = diameter / 2
+            self.measure_pd.loc[idx, 'interpolated_ventral_bridge_width [mm]'] = width_ventral = diameter / 2
+            self.measure_pd.loc[idx, 'interpolated_total_bridge_width [mm]'] = width_total = diameter
+
+            if not np.isnan(diameter):
+                printv('  Lesion not on midsagittal slice, using spinal cord A-P diameter as proxy',
+                       self.verbose, type='warning')
+                printv(f'  Midsagittal dorsal tissue bridge width: {np.round(width_dorsal, 2)} mm',
+                       self.verbose, type='info')
+                printv(f'  Midsagittal ventral tissue bridge width: {np.round(width_ventral, 2)} mm',
+                       self.verbose, type='info')
+                printv(f'  Midsagittal total tissue bridge width (spinal cord A-P diameter): {width_total} mm',
+                       self.verbose, type='info')
+
             return
 
         for axial_slice in axial_slices:
@@ -393,9 +452,10 @@ class AnalyzeLesion:
             # Create a lookup series for the current axial slice
             dorsal_lookup = slice_data.set_index('sagittal_slice')['dorsal_bridge_width']
             ventral_lookup = slice_data.set_index('sagittal_slice')['ventral_bridge_width']
-            # Get widths for the two sagittal slices. If there is no bridge for given slices, use 0.
-            dorsal_bridges = [dorsal_lookup.get(sag_slice, 0) for sag_slice in self.interpolation_slices_RPI]
-            ventral_bridges = [ventral_lookup.get(sag_slice, 0) for sag_slice in self.interpolation_slices_RPI]
+            # Get widths for the two sagittal slices. If there is no bridge for given slices, use 'np.nan', which will
+            # need to be properly handled (e.g. ignored) by downstream consumers of these values.
+            dorsal_bridges = [dorsal_lookup.get(sag_slice, np.nan) for sag_slice in self.interpolation_slices_RPI]
+            ventral_bridges = [ventral_lookup.get(sag_slice, np.nan) for sag_slice in self.interpolation_slices_RPI]
             # Interpolate tissue bridges
             dorsal_bridge_interpolated = self._interpolate_values(*dorsal_bridges)
             ventral_bridge_interpolated = self._interpolate_values(*ventral_bridges)
@@ -425,6 +485,60 @@ class AnalyzeLesion:
         printv(f'  Midsagittal total tissue bridge width: '
                f'{np.round(interpolated_total_bridge_width_mm, 2)} mm',
                self.verbose, type='info')
+
+    def _compute_sc_ap_diameter_at_nli(self, im_lesion_data, p_lst):
+        """
+        Compute the spinal cord A-P diameter at the user-provided NLI slice.
+        This is called when no lesions are detected but an NLI slice is provided.
+        The spinal cord A-P diameter is computed as a proxy for tissue bridges and saved to the output.
+
+        :param im_lesion_data: 3D numpy array: shape of the image (RPI orientation)
+        :param p_lst: list, pixel size
+        """
+        im_sc_data = Image(self.fname_sc).data
+
+        # Compute the spinal cord A-P diameter at the NLI slice
+        sc_ap_diameter_mm = self._compute_sc_ap_diameter_at_axial_slice(im_sc_data, self.nli_slice_RPI, p_lst)
+
+        if sc_ap_diameter_mm is not None:
+            # Since there is no lesion, we output the spinal cord A-P diameter as tissue bridge measurements
+            # For dorsal and ventral, we split it in half as there's no lesion to define the split
+            sc_ap_diameter_half_mm = sc_ap_diameter_mm / 2
+
+            # Create a single row in the measure_pd DataFrame for the NLI measurement
+            # Add a row with label 0 (no lesion)
+            new_row = {'label': 0}
+            self.measure_pd = pd.concat([self.measure_pd, pd.DataFrame([new_row])], ignore_index=True)
+            idx = self.measure_pd.index[-1]  # Get the index of the new row
+
+            # Save the NLI slice information
+            self.measure_pd.loc[idx, 'interpolated_midsagittal_slice'] = \
+                rpi_slice_to_orig_orientation(im_lesion_data.shape, self.orientation,
+                                              self.interpolated_midsagittal_slice_RPI, 0)
+
+            # Save the spinal cord A-P diameter as tissue bridge measurements
+            self.measure_pd.loc[idx, 'interpolated_dorsal_bridge_width [mm]'] = sc_ap_diameter_half_mm
+            self.measure_pd.loc[idx, 'interpolated_ventral_bridge_width [mm]'] = sc_ap_diameter_half_mm
+            self.measure_pd.loc[idx, 'interpolated_total_bridge_width [mm]'] = sc_ap_diameter_mm
+
+            printv(f'  Spinal cord A-P diameter at NLI slice (z={self.nli_slice_RPI} in RPI): {np.round(sc_ap_diameter_mm, 2)} mm',
+                   self.verbose, type='info')
+            printv(f'  Interpolated midsagittal slice number: '
+                   f'{round(rpi_slice_to_orig_orientation(im_lesion_data.shape, self.orientation, self.interpolated_midsagittal_slice_RPI, 0), 2)}',
+                   self.verbose, type='info')
+            printv(f'  Midsagittal dorsal bridge width (half A-P diameter): '
+                   f'{np.round(sc_ap_diameter_half_mm, 2)} mm',
+                   self.verbose, type='info')
+            printv(f'  Midsagittal ventral bridge width (half A-P diameter): '
+                   f'{np.round(sc_ap_diameter_half_mm, 2)} mm',
+                   self.verbose, type='info')
+            printv(f'  Midsagittal total tissue bridge width (spinal cord A-P diameter): '
+                   f'{np.round(sc_ap_diameter_mm, 2)} mm',
+                   self.verbose, type='info')
+        else:
+            printv(f'ERROR: Could not compute spinal cord A-P diameter at the NLI slice {self.nli_slice}. '
+                   f'Please double check that the spinal cord mask covers the NLI slice.',
+                   self.verbose, 'error')
 
     def _measure_tissue_bridges(self, im_lesion_data, p_lst, idx):
         """
@@ -468,7 +582,7 @@ class AnalyzeLesion:
                                             for slice in sagittal_lesion_slices]
             # Reverse ordering
             sagittal_lesion_slices_print = sagittal_lesion_slices_print[::-1]
-            printv('  Slices with lesion: ' + str(sagittal_lesion_slices_print), self.verbose, type='info')
+            printv(f'  Slices with lesion: {sagittal_lesion_slices_print}', self.verbose, type='info')
 
         # --------------------------------------
         # Compute tissue bridges for each sagittal slice containing the lesion
@@ -517,7 +631,7 @@ class AnalyzeLesion:
         tissue_bridges_df.reset_index(inplace=True)
 
         # Compute interpolated tissue bridges
-        self._measure_interpolated_tissue_bridges(tissue_bridges_df, p_lst, idx)
+        self._measure_interpolated_tissue_bridges(tissue_bridges_df, p_lst, idx, im_lesion_data, im_sc_data)
         # Compute tissue bridge ratios
         self._compute_tissue_bridge_ratio(idx)
 
@@ -590,7 +704,7 @@ class AnalyzeLesion:
         """
         length_cur = np.sum([p_lst[2] / np.cos(self.angles_3d[zz]) for zz in np.unique(np.where(im_data)[2])])  # [2] -> SI
         self.measure_pd.loc[idx, 'length [mm]'] = length_cur
-        printv('  (S-I) length: ' + str(np.round(length_cur, 2)) + ' mm', self.verbose, type='info')
+        printv(f'  (S-I) length: {np.round(length_cur, 2)} mm', self.verbose, type='info')
 
     def _measure_width(self, im_data, p_lst, idx):
         """
@@ -688,7 +802,7 @@ class AnalyzeLesion:
         area_lst = [np.sum(im_data[:, :, zz]) * np.cos(self.angles_3d[zz]) * p_lst[0] * p_lst[1] for zz in range(im_data.shape[2])]
         diameter_cur = 2 * np.sqrt(max(area_lst) / np.pi)
         self.measure_pd.loc[idx, 'max_equivalent_diameter [mm]'] = diameter_cur
-        printv('  Max. equivalent diameter: ' + str(np.round(diameter_cur, 2)) + ' mm', self.verbose, type='info')
+        printv(f'  Max. equivalent diameter: {np.round(diameter_cur, 2)} mm', self.verbose, type='info')
 
     def ___pve_weighted_avg(self, im_mask_data, im_atlas_data):
         return im_mask_data * im_atlas_data
@@ -753,7 +867,7 @@ class AnalyzeLesion:
 
     def _measure_eachLesion_distribution(self, lesion_id, atlas_data, im_vert, im_lesion, p_lst):
         """the lesion is the reference (the percentage of the lesion in each region)"""
-        sheet_name = 'lesion#' + str(lesion_id) + '_distribution'
+        sheet_name = f'lesion#{lesion_id}_distribution'
 
         # Create the initial DataFrame with row column
         df_data = pd.DataFrame.from_dict({'row': [str(r) for r in self.rows.keys()]})
@@ -764,7 +878,7 @@ class AnalyzeLesion:
 
         # initialized to 0 for each vertebral level and each PAM50 tract
         for tract_id in atlas_data:
-            self.distrib_matrix_dct[sheet_name]['PAM50_' + str(tract_id).zfill(2)] = [0] * len(self.rows)
+            self.distrib_matrix_dct[sheet_name][f'PAM50_{tract_id:02}'] = [0] * len(self.rows)
 
         vol_mask_tot = 0.0  # vol tot of this lesion through the vertebral levels and PAM50 tracts
         im_vert_and_lesion = im_vert * im_lesion  # to check which vertebral levels have lesions
@@ -778,7 +892,7 @@ class AnalyzeLesion:
                                                              im_atlas_roi_data=atlas_data[tract_id],
                                                              p_lst=p_lst,
                                                              indices_to_keep=indices_to_keep)
-                    self.distrib_matrix_dct[sheet_name].loc[idx, 'PAM50_' + str(tract_id).zfill(2)] = res_lst[0]
+                    self.distrib_matrix_dct[sheet_name].loc[idx, f'PAM50_{tract_id:02}'] = res_lst[0]
                     vol_mask_tot += res_lst[0]
 
         # convert the volume values in distrib_matrix_dct to percentage values
@@ -786,8 +900,8 @@ class AnalyzeLesion:
                                     desc="  Converting volume values into percentage values"):
             idx = self.distrib_matrix_dct[sheet_name][self.distrib_matrix_dct[sheet_name].row == str(row)].index
             for tract_id in atlas_data:
-                val = self.distrib_matrix_dct[sheet_name].loc[idx, 'PAM50_' + str(tract_id).zfill(2)].values[0]
-                self.distrib_matrix_dct[sheet_name].loc[idx, 'PAM50_' + str(tract_id).zfill(2)] = val * 100.0 / vol_mask_tot
+                val = self.distrib_matrix_dct[sheet_name].loc[idx, f'PAM50_{tract_id:02}'].values[0]
+                self.distrib_matrix_dct[sheet_name].loc[idx, f'PAM50_{tract_id:02}'] = val * 100.0 / vol_mask_tot
 
         # drop the non-numeric index columns
         df_tracts = self.distrib_matrix_dct[sheet_name].drop(columns=['row', 'vert_level'], errors='ignore')
@@ -857,7 +971,7 @@ class AnalyzeLesion:
 
                 # save involvement in each PAM50 tracts
                 for tract_id in atlas_data:
-                    self.distrib_matrix_dct[sheet_name].loc[idx, 'PAM50_' + str(tract_id).zfill(2)] = res_perTract_dct[tract_id][0] * 100.0 / res_perTract_dct[tract_id][1]
+                    self.distrib_matrix_dct[sheet_name].loc[idx, f'PAM50_{tract_id:02}'] = res_perTract_dct[tract_id][0] * 100.0 / res_perTract_dct[tract_id][1]
 
     def measure(self):
         im_lesion = Image(self.fname_label)
@@ -870,10 +984,7 @@ class AnalyzeLesion:
         p_lst = im_lesion.dim[4:7]  # voxel size
 
         label_lst = [label for label in np.unique(im_lesion_data) if label]  # lesion label IDs list
-
-        # Print warning if there is no lesion (label_lst is empty list)
-        if not label_lst:
-            printv(f'WARNING: No lesion found in {self.fname_label}.', self.verbose, 'warning')
+        assert len(label_lst) == self.lesion_count, "Lesion count has drifted (internal code issue, please report to SCT)"
 
         if self.path_template is not None:
             if os.path.isfile(self.path_levels):
@@ -925,7 +1036,7 @@ class AnalyzeLesion:
         # iteration across each lesion to measure statistics
         for lesion_label in label_lst:
             im_lesion_data_cur = np.copy(im_lesion_data == lesion_label)
-            printv('\nMeasures on lesion #' + str(lesion_label) + '...', self.verbose, 'normal')
+            printv(f'\nMeasures on lesion #{lesion_label}...', self.verbose, 'normal')
 
             label_idx = self.measure_pd[self.measure_pd.label == lesion_label].index
             # For the lesion length and diameter, we need the spinal cord segmentation for angle correction.
@@ -956,6 +1067,11 @@ class AnalyzeLesion:
                                                       im_vert=im_vert_data,
                                                       im_lesion=im_lesion_data_cur,
                                                       p_lst=p_lst)
+
+        # Special case: no lesion but NLI slice and spinal cord segmentation are provided --> Compute spinal cord
+        # A-P diameter at the NLI slice (if user provided the NLI slice)
+        if self.lesion_count == 0 and self.nli_slice is not None:
+            self._compute_sc_ap_diameter_at_nli(im_lesion_data, p_lst)
 
         if self.path_template is not None:
             # compute total lesion distribution
@@ -1007,7 +1123,11 @@ class AnalyzeLesion:
         If the spinal cord mask is provided, the following variables are computed and stored:
             - `self.interpolated_midsagittal_slice_RPI`: float, interpolated midsagittal slice
             - `self.interpolation_slices_RPI`: list, two sagittal slices used for interpolation
-        Steps:
+
+        If no lesion is found and a slice is provided (-slice), the midsagittal slice is
+        computed from the spinal cord center of mass at that slice.
+
+        Steps (when NLI slice is NOT provided):
             1. Find lesion center of mass in superior-inferior axis (z direction). For example, 211.
             2. Define analysis range (2 axial slices above and below the lesion center of mass) around lesion center
                 mass in superior-inferior axis (z direction). For example, 209, 210, 211, 212, 213.
@@ -1034,21 +1154,32 @@ class AnalyzeLesion:
                 c. Calculate the interpolated slice:
                         interp_slice = (1 – 0.7) * slice_1 + 0.7 * slice_2
                         (slice_1 and slice_2 are 2D arrays)
+
+        Steps (when NLI slice IS provided):
+            1. Use the provided NLI slice (already converted to RPI in orient2rpi method)
+            2. Compute the spinal cord center of mass in the R-L axis at the NLI slice
+            3. Use this as the midsagittal slice for interpolation
+
         :param im_lesion_data: 3D numpy array, in the case of multiple lesions, each lesion has a unique label
         :param label_lst: list of lesion labels
         :param p_lst: list, pixel size of the lesion
         """
 
         # Compute volume for each lesion to determine the largest lesion. Its center of mass will be used for the
-        # midsagittal slice interpolation.
+        # midsagittal slice interpolation (if NLI slice is not provided).
         for lesion_label in label_lst:
             im_lesion_data_cur = np.copy(im_lesion_data == lesion_label)
             label_idx = self.measure_pd[self.measure_pd.label == lesion_label].index
             self._measure_volume(im_lesion_data_cur, p_lst, label_idx)
-        # Get the index of the largest lesion
-        largest_lesion_idx = self.measure_pd.loc[pd.to_numeric(self.measure_pd['volume [mm3]']).idxmax()]['label']
-        printv(f'Largest lesion index: {largest_lesion_idx}', self.verbose, 'info')
-        im_lesion_data_largest_lesion = np.copy(im_lesion_data == largest_lesion_idx)
+
+        im_lesion_data_largest_lesion = None
+        # Only get the largest lesion if we have at least one lesion
+        # (`-slice` is not allowed together with lesions, see `label_lesion()`)
+        if self.lesion_count > 0:
+            # Get the index of the largest lesion
+            largest_lesion_idx = self.measure_pd.loc[pd.to_numeric(self.measure_pd['volume [mm3]']).idxmax()]['label']
+            printv(f'Largest lesion index: {largest_lesion_idx}', self.verbose, 'info')
+            im_lesion_data_largest_lesion = np.copy(im_lesion_data == largest_lesion_idx)
 
         # Skip the rest of the function if the spinal cord mask is not provided
         if self.fname_sc is None:
@@ -1057,26 +1188,46 @@ class AnalyzeLesion:
         # Get the RPI-oriented (x=R-L, y=P-A, z=I-S) spinal cord mask
         im_sc_data = Image(self.fname_sc).data
 
-        # 1. Find lesion center of mass in S-I axis (z direction)
-        z_center = int(round(center_of_mass(im_lesion_data_largest_lesion)[2]))   # [2] --> S-I
-        # 2. Define analysis range (2 axial slices above and below the lesion center of mass) around lesion center
-        # mass in S-I axis (z direction)
-        # TODO: try other number of slices above and below the lesion center of mass
-        z_range = np.arange(z_center - 2, z_center + 3)   # 5 slices in total
-        # 3: For each of these slices, compute the spinal cord center of mass in the x-axis (R-L direction)
-        stored_x_coordinates = []
-        for z in z_range:
-            spinal_cord_slice = im_sc_data[:, :, z]     # RPI --> selecting in the 3rd dimension (SI) to get axial slice
-            if np.any(spinal_cord_slice):  # Avoid empty slices
-                stored_x_coordinates.append(center_of_mass(spinal_cord_slice)[0])   # [0] --> R-L
-        # 4. Calculate target position in right-left axis (x direction) for the interpolation (mean of spinal cord
-        # center of mass (in the x-axis (R-L direction))
-        self.interpolated_midsagittal_slice_RPI = np.mean(stored_x_coordinates)    # e.g., for [8.6, 8.6, 8.9, 8.8, 9.6] --> 8.7
+        if self.nli_slice is not None:
+            # Compute the spinal cord center of mass in the R-L axis at the NLI slice
+            spinal_cord_slice = im_sc_data[:, :, self.nli_slice_RPI]
+            if np.any(spinal_cord_slice):
+                self.interpolated_midsagittal_slice_RPI = center_of_mass(spinal_cord_slice)[0]  # [0] --> R-L
+            else:
+                printv(f'ERROR: No spinal cord found at the NLI slice (RPI, S-I axis): {self.nli_slice_RPI}. '
+                       f'Cannot compute midsagittal measurements.', self.verbose, 'error')
+                return
+        else:
+            # Handle no lesion found AND no NLI slice provided case
+            if im_lesion_data_largest_lesion is None:
+                printv('ERROR: No lesion found and no NLI slice provided. Cannot compute midsagittal slice.',
+                       self.verbose, 'error')
+                return
+
+            # 1. Find lesion center of mass in S-I axis (z direction)
+            z_center = int(round(center_of_mass(im_lesion_data_largest_lesion)[2]))   # [2] --> S-I
+            # 2. Define analysis range (2 axial slices above and below the lesion center of mass) around lesion center
+            # mass in S-I axis (z direction)
+            # 5 slices in total (or fewer if range extends image bounds)
+            # TODO: try other number of slices above and below the lesion center of mass
+            z_range = np.arange(max(z_center - 2, 0),
+                                min(z_center + 3, im_sc_data.shape[2]))
+            # 3: For each of these slices, compute the spinal cord center of mass in the x-axis (R-L direction)
+            stored_x_coordinates = [
+                center_of_mass(spinal_cord_slice)[0]  # [0] --> R-L
+                for z in z_range
+                if np.any(  # Avoid empty slices
+                    spinal_cord_slice := im_sc_data[:, :, z])  # RPI --> selecting in the 3rd dimension (SI) to get axial slice
+            ]
+            # 4. Calculate target position in right-left axis (x direction) for the interpolation (mean of spinal cord
+            # center of mass (in the x-axis (R-L direction))
+            self.interpolated_midsagittal_slice_RPI = np.mean(stored_x_coordinates)    # e.g., for [8.6, 8.6, 8.9, 8.8, 9.6] --> 8.7
+
         # Convert the interpolated midsagittal slice to the original orientation (just for printing)
         interpolated_midsagittal_slice_orig_orientation = (
             rpi_slice_to_orig_orientation(im_lesion_data.shape, self.orientation,
                                           self.interpolated_midsagittal_slice_RPI, 0))
-        printv(f'Interpolated midsagittal slice (same across lesions) = '
+        printv(f'Interpolated midsagittal slice number (same across lesions) = '
                f'{round(interpolated_midsagittal_slice_orig_orientation, 2)}', self.verbose, 'info')
 
         # 5. Interpolate the lesion
@@ -1093,8 +1244,54 @@ class AnalyzeLesion:
         :param data2: 2D numpy array (slice 2) or single int64 (tissue bridge for slice 2)
         :return: 2D numpy array (interpolated slice) or single float64 (interpolated tissue bridge)
         """
+        # This case should realistically be handled earlier in the script by falling back to `-slice`.
+        # If a double-nan input slips through, it's a bug, so throw an error.
+        if np.any(np.isnan(data1) & np.isnan(data2)):
+            raise ValueError("Two 'NaN' values passed. Cannot interpolate between two 'NaN' values.")
+        # This case can occur for lesions that are present in only 1/2 interpolation slices.
+        # The decision to fall back to 1/2 slices was made here: https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5202#discussion_r3138996132
+        elif np.any(np.isnan(data1)) | np.any(np.isnan(data2)):
+            printv("'NaN' value passed to interpolation. Falling back to single value instead of NaN.", type='info')
+            data1 = np.where(np.isnan(data1), data2, data1)
+            data2 = np.where(np.isnan(data2), data1, data2)
         interpolation_factor = self.interpolated_midsagittal_slice_RPI - int(self.interpolated_midsagittal_slice_RPI)   # e.g., 8.7 - 8 = 0.7
         return (1 - interpolation_factor) * data1 + interpolation_factor * data2
+
+    def _compute_sc_ap_diameter_at_axial_slice(self, im_sc_data, axial_slice, p_lst):
+        """
+        Compute the spinal cord anterior-posterior (A-P) diameter at a given axial slice.
+        The diameter is computed by interpolating the A-P diameter from the two sagittal slices
+        used for the midsagittal slice interpolation.
+
+        :param im_sc_data: 3D numpy array: mask of the spinal cord (RPI orientation)
+        :param axial_slice: int, axial slice index in the S-I direction (RPI orientation)
+        :param p_lst: list, pixel size
+        :return: float, spinal cord A-P diameter in mm, or None if cannot be computed
+        """
+        # Get the two sagittal slices used for interpolation
+        slice1, slice2 = self.interpolation_slices_RPI
+
+        # Get the spinal cord mask for the two sagittal slices at the current axial slice
+        sc_slice1 = im_sc_data[slice1, :, axial_slice]
+        sc_slice2 = im_sc_data[slice2, :, axial_slice]
+
+        # Check if there's spinal cord on both slices
+        if np.any(sc_slice1) and np.any(sc_slice2):
+            # Get the A-P diameter (in pixels) for both slices
+            sc_indices1 = np.where(sc_slice1)[0]
+            sc_indices2 = np.where(sc_slice2)[0]
+            sc_ap_diameter1 = len(sc_indices1)
+            sc_ap_diameter2 = len(sc_indices2)
+
+            # Interpolate the A-P diameter
+            sc_ap_diameter_interpolated = self._interpolate_values(sc_ap_diameter1, sc_ap_diameter2)
+
+            # Convert to mm and apply angle correction
+            sc_ap_diameter_mm = (sc_ap_diameter_interpolated * p_lst[1] * np.cos(self.angles_sagittal[axial_slice]))
+
+            return sc_ap_diameter_mm
+        else:
+            return None
 
     def _get_lesion_midsagittal_slice(self, im_lesion_data):
         """
@@ -1118,12 +1315,45 @@ class AnalyzeLesion:
         im_2save.data = label(im.data, connectivity=2)
         im_2save.save(self.fname_label)
 
-        self.measure_pd['label'] = [label for label in np.unique(im_2save.data) if label]
-        printv('Lesion count = ' + str(len(self.measure_pd['label'])), self.verbose, 'info')
+        labels = [lesion_label for lesion_label in np.unique(im_2save.data) if lesion_label]
+        self.lesion_count = len(labels)
+        self.measure_pd['label'] = labels
+        printv(f'Lesion count = {self.lesion_count}', self.verbose, 'info')
 
-        # Exit the script if no lesion is found
-        if len(self.measure_pd['label']) == 0:
-            printv('ERROR: No lesion found in the input image.', self.verbose, 'error')  # exit code 1
+        # Lesion(s) found and slice provided --> exit; `-slice` is only allowed when no lesion is found, to avoid
+        # measuring tissue bridges at a slice that does not correspond to the minimally spared tissue
+        if self.lesion_count > 0 and self.nli_slice is not None:
+            printv('ERROR: Lesion(s) found in the input image, but `-slice` was also provided. The `-slice` option '
+                   'can only be used when no lesion is found in the input image.', self.verbose, 'error')  # exit 1
+
+        # Exit the script if no lesion is found, unless NLI slice is provided
+        if self.lesion_count == 0:
+            # No NLI slice provided
+            if self.nli_slice is None:
+                printv('ERROR: No lesion found in the input image. You can provide a slice corresponding to '
+                       'the Neurological Level of Injury (NLI) using the `-slice` option to compute the spinal '
+                       'cord A-P diameter at that slice. The measured A-P diameter will be used as a proxy for the '
+                       'tissue bridges.', self.verbose, 'error')  # exit code 1
+
+            # No spinal cord segmentation provided
+            if self.fname_sc is None:   # we need the spinal cord segmentation to compute the spinal cord A-P diameter
+                printv('ERROR: The spinal cord segmentation (`-s` option) is required if `-slice` is '
+                       'provided.', self.verbose, 'error')  # exit code 1
+
+            # Check that the NLI slice (provided by the user) is in the range of the S-I dimension
+            im_sc = Image(self.fname_sc)
+            if self.nli_slice < 0 or self.nli_slice >= im_sc.dim[2]:
+                printv(
+                    f"ERROR: The provided NLI slice ({self.nli_slice}) is out of range for the S-I dimension of the "
+                    f"input images (0 to {im_sc.dim[2] - 1}).", self.verbose, 'error')
+
+            # If we reach this point, it means that no lesion was found but the user provided an NLI slice and a
+            # spinal cord segmentation, so we can continue to compute the A-P diameter at the NLI slice
+            printv('WARNING: No lesion found in the input image. However, NLI slice and the spinal cord '
+                   'segmentation were provided, so the script will continue to measure the midsagittal A-P diameter '
+                   'at the specified NLI slice. '
+                   'The measured A-P diameter will be used as a proxy for the tissue bridges.',
+                   self.verbose, 'warning')
 
     def _orient(self, fname, orientation):
         return Image(fname).change_orientation(orientation).save(fname, mutable=True)
@@ -1220,12 +1450,12 @@ def main(argv: Sequence[str]):
     # TODO: check this in the parser
     # if not os.path.isdir(path_template) and os.path.exists(path_template):
     #     path_template = None
-    #     printv("ERROR output directory %s is not a valid directory" % path_template, 1, 'error')
+    #     printv(f"ERROR output directory {path_template} is not a valid directory", 1, 'error')
 
     # Output Folder
     path_results = os.path.expanduser(arguments.ofolder)        # expand '~' to user home directory
     # if not os.path.isdir(path_results) and os.path.exists(path_results):
-    #     printv("ERROR output directory %s is not a valid directory" % path_results, 1, 'error')
+    #     printv(f"ERROR output directory {path_results} is not a valid directory", 1, 'error')
     if not os.path.exists(path_results):
         os.makedirs(path_results)
 
@@ -1242,6 +1472,7 @@ def main(argv: Sequence[str]):
                                path_template=path_template,
                                path_ofolder=path_results,
                                perslice=arguments.perslice,
+                               nli_slice=arguments.slice,
                                verbose=verbose)
 
     # run the analyze
@@ -1249,7 +1480,7 @@ def main(argv: Sequence[str]):
 
     # Create QC report for tissue bridges (only if SC is provided)
     if arguments.qc is not None:
-        if fname_sc is not None:
+        if fname_sc is not None and lesion_obj.lesion_count > 0:
             sct_analyze_lesion(
                 fname_input=fname_mask,
                 fname_label=lesion_obj.fname_label,
@@ -1259,6 +1490,7 @@ def main(argv: Sequence[str]):
                 path_qc=arguments.qc,
                 dataset=arguments.qc_dataset,
                 subject=arguments.qc_subject,
+                contrast=arguments.qc_contrast,
             )
         else:
             printv("WARNING: Spinal cord segmentation not provided, skipping QC. "

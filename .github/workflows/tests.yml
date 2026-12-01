@@ -3,8 +3,7 @@ name: Tests
 on:
   workflow_dispatch:
   pull_request:
-    branches:
-      - '*'
+    branches: '*'
   schedule:
     # https://docs.github.com/en/free-pro-team@latest/actions/reference/workflow-syntax-for-github-actions#onschedule
     # > Scheduled workflows run on the latest commit on the default or base branch
@@ -57,7 +56,7 @@ jobs:
       - name: Dependencies
         run: |  # NB: glu is needed for PyQT testing (https://stackoverflow.com/a/66486957/7584115)
           pacman -Syu --noconfirm gcc git curl glu
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Install SCT
         run: |
           ./.ci.sh -i
@@ -75,12 +74,12 @@ jobs:
     # in the meantime, copy-paste this:
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-22.04
-    container: debian:sid
+    container: debian:unstable
     steps:
       - name: Dependencies
         run: |  # NB: libgl1-mesa-dev is needed for PyQT testing (https://stackoverflow.com/q/33085297/7584115)
           apt update && apt install -y libglib2.0-0t64 libgl1-mesa-dev procps gcc git curl
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Install SCT
         run: |
           ./.ci.sh -i
@@ -103,7 +102,7 @@ jobs:
       - name: Dependencies
         run: |  # NB: libgl1-mesa-dev is needed for PyQT testing (https://stackoverflow.com/q/33085297/7584115)
           apt update && apt install -y libglib2.0-0 libgl1-mesa-dev procps gcc git curl
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Install SCT
         run: |
           ./.ci.sh -i
@@ -114,50 +113,45 @@ jobs:
         run: |
           ./.ci.sh -t
 
-  debian-10:
-    name: Debian 10
+  debian-stable:
+    name: Debian Stable
     # TODO: when actions supports using ${{env}} in job.*.if and not just job.*.steps.*.if, use this:
     #if: ${{ env.NIGHTLY }}
     # in the meantime, copy-paste this:
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-22.04
-    container: debian:10
+    container: debian:stable
     steps:
       - name: Dependencies
         # NB: libgl1-mesa-dev is needed for PyQT testing (https://stackoverflow.com/q/33085297/7584115)
-        # NB: We echo "archive.debian.org" to address https://github.com/spinalcordtoolbox/spinalcordtoolbox/issues/4105
-        run: |  
-          echo "deb http://archive.debian.org/debian/ buster main non-free contrib" > /etc/apt/sources.list
-          echo "deb-src http://archive.debian.org/debian/ buster main non-free contrib" >> /etc/apt/sources.list
-          echo "deb http://archive.debian.org/debian-security/ buster/updates main non-free contrib" >> /etc/apt/sources.list
-          echo "deb-src http://archive.debian.org/debian-security/ buster/updates main non-free contrib" >> /etc/apt/sources.list
-          apt update && apt install -y libglib2.0-0 libgl1-mesa-dev procps gcc git curl libgl1-mesa-dev
-      - uses: actions/checkout@v4
-      - name: Install SCT
         run: |
-          ./.ci.sh -i
-      - name: Check dependencies
-        run: |
-          ./.ci.sh -c
-      - name: Run pytest test suite
-        run: |
-          ./.ci.sh -t
-
-  debian-11:
-    name: Debian 11
-    # TODO: when actions supports using ${{env}} in job.*.if and not just job.*.steps.*.if, use this:
-    #if: ${{ env.NIGHTLY }}
-    # in the meantime, copy-paste this:
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-    runs-on: ubuntu-22.04
-    container: debian:11
-    steps:
-      - name: Dependencies
-        # NB: libgl1-mesa-dev is needed for PyQT testing (https://stackoverflow.com/q/33085297/7584115)
-        # NB: We echo "archive.debian.org" to address https://github.com/spinalcordtoolbox/spinalcordtoolbox/issues/4105
-        run: |  
           apt update && apt install -y libglib2.0-0 libgl1-mesa-dev procps gcc git curl
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+      - name: Install SCT
+        run: |
+          ./.ci.sh -i
+      - name: Check dependencies
+        run: |
+          ./.ci.sh -c
+      - name: Run pytest test suite
+        run: |
+          ./.ci.sh -t
+
+  debian-oldstable:
+    name: Debian OldStable
+    # TODO: when actions supports using ${{env}} in job.*.if and not just job.*.steps.*.if, use this:
+    #if: ${{ env.NIGHTLY }}
+    # in the meantime, copy-paste this:
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-22.04
+    container: debian:oldstable
+    steps:
+      - name: Dependencies
+        # NB: libgl1-mesa-dev is needed for PyQT testing (https://stackoverflow.com/q/33085297/7584115)
+        # NB: We echo "archive.debian.org" to address https://github.com/spinalcordtoolbox/spinalcordtoolbox/issues/4105
+        run: |
+          apt update && apt install -y libglib2.0-0 libgl1-mesa-dev procps gcc git curl
+      - uses: actions/checkout@v6
       - name: Install SCT
         run: |
           ./.ci.sh -i
@@ -187,7 +181,7 @@ jobs:
           sed -i -e "s|mirrorlist=|#mirrorlist=|g" /etc/yum.repos.d/CentOS-*
           sed -i -e "s|#baseurl=http://mirror.centos.org|baseurl=http://vault.centos.org|g" /etc/yum.repos.d/CentOS-*
           yum install -y gcc git curl mesa-libGL
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Install SCT
         run: |
           ./.ci.sh -i
@@ -206,7 +200,7 @@ jobs:
       - name: Dependencies
         run: |  # NB: mesa-libGL is needed for PyQT testing (https://stackoverflow.com/a/65408967/7584115)
           yum install -y gcc git mesa-libGL
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Install SCT
         run: |
           ./.ci.sh -i
@@ -217,11 +211,11 @@ jobs:
         run: |
           ./.ci.sh -t
 
-  ubuntu-20_04:
+  ubuntu-22_04:
     name: Ubuntu 22.04 (Jammy Jellyfish)
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Install SCT
         run: |
           ./.ci.sh -i
@@ -233,12 +227,12 @@ jobs:
           ./.ci.sh -t
       - name: Upload QC
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Pytest QC (${{ runner.os }})
           path: "/tmp/pytest-of-runner/pytest-current/qc-report-current"
 
-  ubuntu-22_04:
+  ubuntu-24_04:
     name: Ubuntu 24.04 (Noble Numbat)
     # TODO: when actions supports using ${{env}} in job.*.if and not just job.*.steps.*.if, use this:
     #if: ${{ env.NIGHTLY }}
@@ -249,7 +243,7 @@ jobs:
       - name: Dependencies
         run: |
           # github runners come with dev-tools pre-installed
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Install SCT
         run: |
           ./.ci.sh -i
@@ -260,14 +254,18 @@ jobs:
         run: |
           ./.ci.sh -t
 
-  macos-14:
-    name: macOS 14.0 (Sonoma)
-    runs-on: macos-14
+  ubuntu-26_04:
+    name: Ubuntu 26.04 (Resolute Raccoon)
+    # TODO: when actions supports using ${{env}} in job.*.if and not just job.*.steps.*.if, use this:
+    #if: ${{ env.NIGHTLY }}
+    # in the meantime, copy-paste this:
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-26.04
     steps:
       - name: Dependencies
         run: |
           # github runners come with dev-tools pre-installed
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Install SCT
         run: |
           ./.ci.sh -i
@@ -280,16 +278,12 @@ jobs:
 
   macos-15:
     name: macOS 15.0 (Sequoia)
-    # TODO: when actions supports using ${{env}} in job.*.if and not just job.*.steps.*.if, use this:
-    #if: ${{ env.NIGHTLY }}
-    # in the meantime, copy-paste this:
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: macos-15
     steps:
       - name: Dependencies
         run: |
           # github runners come with dev-tools pre-installed
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Install SCT
         run: |
           ./.ci.sh -i
@@ -308,7 +302,7 @@ jobs:
    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
    runs-on: macos-15-intel
    steps:
-     - uses: actions/checkout@v4
+     - uses: actions/checkout@v6
      - name: Install SCT
        run: |
          ./.ci.sh -i
@@ -318,6 +312,28 @@ jobs:
      - name: Run pytest test suite
        run: |
          ./.ci.sh -t
+
+  macos-26:
+    name: macOS 26.0 (Tahoe)
+    # TODO: when actions supports using ${{env}} in job.*.if and not just job.*.steps.*.if, use this:
+    #if: ${{ env.NIGHTLY }}
+    # in the meantime, copy-paste this:
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    runs-on: macos-26
+    steps:
+      - name: Dependencies
+        run: |
+          # github runners come with dev-tools pre-installed
+      - uses: actions/checkout@v6
+      - name: Install SCT
+        run: |
+          ./.ci.sh -i
+      - name: Check dependencies
+        run: |
+          ./.ci.sh -c
+      - name: Run pytest test suite
+        run: |
+          ./.ci.sh -t
 
   windows-wsl-ubuntu-24_04:
     # with the help of https://github.com/marketplace/actions/setup-wsl
@@ -331,7 +347,7 @@ jobs:
       run:
         shell: wsl-bash {0} # https://github.com/marketplace/actions/setup-wsl#default-shell
     steps:
-    - uses: Vampire/setup-wsl@v5
+    - uses: Vampire/setup-wsl@d1da7f2c0322a5ee4f24975344f67fc0f5baf364 # v7
       with:
         # other WSL container choices at: https://github.com/marketplace/actions/setup-wsl#distribution
         distribution: Ubuntu-24.04
@@ -342,7 +358,7 @@ jobs:
     - name: Use unix line endings
       shell: bash
       run: |
-        # Github's actions/checkout@v4 when run on Windows mangles the line-endings to DOS-style
+        # Github's actions/checkout@v6 when run on Windows mangles the line-endings to DOS-style
         # but we're running Linux *on top* of Windows, so we need to not mangle them!
         # https://github.com/actions/checkout/issues/135#issuecomment-602171132
         # https://github.com/actions/virtual-environments/issues/50#issuecomment-663920265
@@ -353,7 +369,7 @@ jobs:
         # NB: this one needs sudo, so the global DEBIAN_FRONTEND doesn't get through.
         # NB: mesa-utils is needed for PyQT testing (https://github.com/Microsoft/WSL/issues/1246#issuecomment-356425862)
         sudo apt update && sudo DEBIAN_FRONTEND=noninteractive apt install -y gcc git curl mesa-utils
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v6
     - name: Copy SCT from $GITHUB_WORKSPACE to ~
       run: |
         cd ..
@@ -389,7 +405,7 @@ jobs:
       run:
         shell: wsl-bash {0} # https://github.com/marketplace/actions/setup-wsl#default-shell
     steps:
-    - uses: Vampire/setup-wsl@v5
+    - uses: Vampire/setup-wsl@d1da7f2c0322a5ee4f24975344f67fc0f5baf364 # v7
       with:
         # other WSL container choices at: https://github.com/marketplace/actions/setup-wsl#distribution
         distribution: Ubuntu-22.04
@@ -400,7 +416,7 @@ jobs:
     - name: Use unix line endings
       shell: bash
       run: |
-        # Github's actions/checkout@v4 when run on Windows mangles the line-endings to DOS-style
+        # Github's actions/checkout@v6 when run on Windows mangles the line-endings to DOS-style
         # but we're running Linux *on top* of Windows, so we need to not mangle them!
         # https://github.com/actions/checkout/issues/135#issuecomment-602171132
         # https://github.com/actions/virtual-environments/issues/50#issuecomment-663920265
@@ -411,7 +427,7 @@ jobs:
         # NB: this one needs sudo, so the global DEBIAN_FRONTEND doesn't get through.
         # NB: mesa-utils is needed for PyQT testing (https://github.com/Microsoft/WSL/issues/1246#issuecomment-356425862)
         sudo apt update && sudo DEBIAN_FRONTEND=noninteractive apt install -y gcc git curl mesa-utils
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v6
     - name: Copy SCT from $GITHUB_WORKSPACE to ~
       run: |
         cd ..
@@ -443,7 +459,7 @@ jobs:
       run:
         shell: cmd
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v6
     - name: Install SCT
       # NB: In real-world usage, it's assumed that the user would download the
       # install_sct.bat file from the Downloads page, and _not_ the full repo.
@@ -482,7 +498,7 @@ jobs:
       run:
         shell: cmd
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v6
     - name: Install SCT
       # NB: In real-world usage, it's assumed that the user would download the
       # install_sct.bat file from the Downloads page, and _not_ the full repo.
@@ -512,59 +528,3 @@ jobs:
       run: sct_check_dependencies
     - name: Run pytest test suite
       run: sct_testing
-
-  apptainer:
-    name: Apptainer (Ubuntu Latest)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Maximize build space
-        run: |
-          echo "-- Dotnet"
-          sudo rm -rf /usr/share/dotnet
-          echo "-- Android"
-          sudo rm -rf /usr/local/lib/android
-          echo "-- Haskell"
-          sudo rm -rf /opt/ghc
-          echo "-- CodeQL"
-          sudo rm -rf /opt/hostedtoolcache/CodeQL
-          df -h
-      - name: Install Apptainer + dependencies
-        run: |
-          sudo apt update
-          sudo apt install -y software-properties-common
-          sudo add-apt-repository -y ppa:apptainer/ppa
-          sudo apt update
-          sudo apt install -y apptainer
-      - uses: actions/checkout@v4
-      - name: Get safe Git ref name
-        run: |
-          SAFE_REF=$(printf '%s' "${{ github.head_ref || github.ref_name }}" | sed 's/[^A-Za-z0-9._-]/_/g')
-          echo "SAFE_REF=$SAFE_REF" >> "$GITHUB_ENV"
-      - name: Bundle scripts into tarball
-        run: |
-          cd ./contrib/apptainer
-          ./bundle_for_release.sh "${{ github.head_ref || github.ref_name }}"
-      - name: Extract bundled tarball
-        run: |
-          mkdir apptainer_build
-          tar -xvf ./contrib/apptainer/sct_apptainer_$SAFE_REF.tar.gz -C ./apptainer_build
-      - name: Run installer scripts (with 'spine' task)
-        run: |
-          cd ./apptainer_build
-          ./install_sct_containered_$SAFE_REF.sh spine
-      - name: Install deepseg task post-install (with 'gm_sc_7t_t2star' task)
-        run: |
-          cd ./apptainer_build
-          ./install_deepseg_task.sh gm_sc_7t_t2star
-      - name: Download sample data
-        run: |
-          curl -sL "https://github.com/spinalcordtoolbox/sct_tutorial_data/archive/refs/tags/SCT-Course-20251208.tar.gz" | tar -z -xf -
-      - name: Run 'sct_deepseg spinalcord' (installed by default)
-        run: |
-          apptainer exec apptainer_build/sct.sif sct_deepseg spinalcord -i sct_tutorial_data-SCT-Course-20251208/single_subject/data/t2/t2.nii.gz
-      - name: Run 'sct_deepseg spine' (added on install)
-        run: |          
-          apptainer exec apptainer_build/sct.sif sct_deepseg spine -i sct_tutorial_data-SCT-Course-20251208/single_subject/data/t2/t2.nii.gz
-      - name: Run 'sct_deepseg gm_sc_7t_t2star' (added in post-install)
-        run: |          
-          apptainer exec apptainer_build/sct.sif sct_deepseg gm_sc_7t_t2star -i sct_tutorial_data-SCT-Course-20251208/single_subject/data/t2s/t2s.nii.gz

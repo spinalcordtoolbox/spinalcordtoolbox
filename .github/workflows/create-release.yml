@@ -36,7 +36,7 @@ jobs:
     steps:
 
     - name: Checkout spinalcordtoolbox
-      uses: actions/checkout@v4
+      uses: actions/checkout@v6
 
     - name: Install spinalcordtoolbox
       run: |
@@ -57,16 +57,37 @@ jobs:
         grep "# append_to_freeze" requirements.txt >> requirements-freeze.txt
 
     - name: Upload requirements-freeze.txt
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: requirements-freeze
         path: requirements-freeze.txt
+
+  generate-containers:
+    # NB: The eWaterCycle/setup-apptainer action is not yet compatible with Ubuntu 26.04
+    # See: https://github.com/spinalcordtoolbox/spinalcordtoolbox/issues/5344
+    runs-on: ubuntu-24.04
+    outputs:
+      image-tag: ${{ steps.build_containers.outputs.image-tag }}
+      apptainer-artifact: ${{ steps.build_containers.outputs.apptainer-artifact }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/build-containers
+        id: build_containers
+        with:
+          tag: ${{ github.event.inputs.milestone_title || 'dev' }}
+          push: ${{ github.event.inputs.dry_run == 'False' }}
+          load: true
+          cache-from-tag: ""
+          upload-apptainer: ${{ !(github.event_name == 'schedule') || github.event.inputs.dry_run == 'False' }}
+          docker-username: ${{ secrets.DOCKER_USERNAME }}
+          docker-token: ${{ secrets.DOCKER_RW_PAT }}
+          apptainer-token: ${{ secrets.GHCR_RW_PAT }}
 
   generate-install-methods:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout spinalcordtoolbox
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Create Installation Script Directory
         # KO: This directory makes artifacting everything together much easier later
@@ -88,14 +109,8 @@ jobs:
           mv install_sct-${{ github.event.inputs.milestone_title }}_linux.sh install_scripts/
           cp install_scripts/install_sct-${{ github.event.inputs.milestone_title }}_linux.sh install_scripts/install_sct-${{ github.event.inputs.milestone_title }}_macos.sh
 
-      - name: Generate Apptainer Tarball
-        run: |
-          cd ./contrib/apptainer
-          ./bundle_for_release.sh ${{ github.event.inputs.milestone_title }}
-          mv sct_apptainer_${{ github.event.inputs.milestone_title }}.tar.gz ../../install_scripts
-
       - name: Upload Install Scripts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: install-scripts
           path: install_scripts/*
@@ -107,7 +122,7 @@ jobs:
     needs: generate-requirements-freeze
     strategy:
       matrix:
-        os: [ubuntu-22.04, ubuntu-24.04, macos-14, macos-15, macos-15-intel, windows-2022, windows-2025]
+        os: [ubuntu-22.04, ubuntu-24.04, macos-15, macos-15-intel, macos-26, windows-2022, windows-2025]
     runs-on: ${{ matrix.os }}
     # NB: Setting `bash` as the default shell is a bit of a hack workaround for Windows to allow it to run .sh scripts.
     #     Normally, we would ask the user to install a Windows-compatible bash via either Cygwin or Git for Windows.
@@ -117,10 +132,10 @@ jobs:
         shell: bash
     steps:
     - name: Checkout spinalcordtoolbox
-      uses: actions/checkout@v4
+      uses: actions/checkout@v6
 
     - name: Download requirements-freeze.txt
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: requirements-freeze
 
@@ -164,13 +179,13 @@ jobs:
 
     - name: Upload QC
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: Pytest QC (${{ matrix.os }})
         path: "${{ github.workspace }}/tempdir/qc-report-current"
 
   create-release:
-    needs: [test-release, generate-install-methods]
+    needs: [test-release, generate-install-methods, generate-containers]
     runs-on: ubuntu-latest
     # Only create a release on GitHub if workflow is run manually. (This allows the other steps in the workflow to test PRs.)
     # We also only make a "real" release if the user explicitly requested it (`dry_run == False`); this allows us to
@@ -185,18 +200,18 @@ jobs:
         git config --global user.name "GitHub Actions Bot"
 
     - name: Checkout spinalcordtoolbox (main branch)
-      uses: actions/checkout@v4
+      uses: actions/checkout@v6
       with:
         ref: ${{ env.MAIN_BRANCH }}
         fetch-depth: 0
 
     - name: Download requirements-freeze.txt (for release)
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: requirements-freeze
 
     - name: Download Install Scripts
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: install-scripts
 
@@ -218,7 +233,7 @@ jobs:
         git push --tags
 
     - name: Create release
-      uses: ncipollo/release-action@v1
+      uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1
       id: create_release
       with:
         tag: ${{ github.event.inputs.milestone_title }}
@@ -226,8 +241,7 @@ jobs:
         bodyFile: ".github/workflows/release-body.md"
         artifacts: "install_sct-${{ github.event.inputs.milestone_title }}_win.bat,\
                     install_sct-${{ github.event.inputs.milestone_title }}_linux.sh,\
-                    install_sct-${{ github.event.inputs.milestone_title }}_macos.sh,\
-                    sct_apptainer_${{ github.event.inputs.milestone_title }}.tar.gz"
+                    install_sct-${{ github.event.inputs.milestone_title }}_macos.sh"
         draft: true
 
     - name: Update `stable` docs branch to point to new release

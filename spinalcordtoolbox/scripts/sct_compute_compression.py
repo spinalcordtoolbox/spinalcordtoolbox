@@ -212,7 +212,7 @@ def get_compressed_slice(img, df_metrics, mode):
         # This metric is computed from either the spinal cord or spinal canal segmentation (`arguments.i`).
         df_filtered = df_metrics[df_metrics['Slice (I->S)'].isin(slices_compressed)]
         # NOTE: we use 'MEAN(diameter_AP)' for all metrics here as this definition was used in the original publication:
-        #  https://pubmed.ncbi.nlm.nih.gov/10101829/
+        #  https://doi.org/10.1097/00007632-199903150-00023
         min_idx = df_filtered['MEAN(diameter_AP)'].idxmin()
         slice_num = df_filtered.loc[min_idx, 'Slice (I->S)']  # this might not be necessary as the index is already the slice
         return [slice_num]
@@ -296,8 +296,6 @@ def average_hc(ref_folder, metric, list_HC):
     """
     # Create empty dict to put dataframe of each healthy control
     d = {}
-    # Iterator to count number of healthy subjects
-    i = 0
     # Loop through .csv files of healthy controls
     for file in os.listdir(ref_folder):
         if 'PAM50.csv' in file:
@@ -306,28 +304,21 @@ def average_hc(ref_folder, metric, list_HC):
                 # Check if subject is in list to include
                 if subject in list_HC:
                     d[file] = pd.read_csv(os.path.join(ref_folder, file)).astype({metric: float})
-                    i = i+1
             else:
                 d[file] = pd.read_csv(os.path.join(ref_folder, file)).astype({metric: float})
-                i = i+1
     first_key = next(iter(d))
     # Create an empty dataframe with same columns
     df = pd.DataFrame(columns=d[first_key].columns)
     df['VertLevel'] = d[first_key]['VertLevel']
     df['Slice (I->S)'] = d[first_key]['Slice (I->S)']
-    # Loop through all HC
-    for key, values in d.items():
-        for column in d[key].columns:
-            if 'MEAN' in column:
-                if df[column].isnull().values.all():
-                    df[column] = d[key][column]
-                else:
-                    # Sum all columns that have MEAN key
-                    df[column] = df[column] + d[key][column].tolist()
-    # Divide by number of HC
-    for column in df.columns:
-        if 'MEAN' in column:
-            df[column] = df[column]/i
+    # Average each metric per row, skipping NaN values
+    for column_name in d[first_key].columns:
+        if 'MEAN' in column_name:
+            # Construct an NxM pandas dataframe with N metric rows and M HC columns
+            metric_values_df = pd.concat([values[column_name] for values in d.values()], axis=1)
+            # Calculate each row's average. pandas skips NaN values by default, which addresses
+            # https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5246#discussion_r3545926552
+            df[column_name] = metric_values_df.mean(axis=1)
     return df
 
 
@@ -415,9 +406,8 @@ def get_slices_upper_lower_level_from_centerline(centerline, distance, extent, z
 
     # If zmin is equal to zmax, the range is not available, use the other level above/below
     if zmin_above == zmax_above and zmin_below == zmax_below:
-        raise ValueError("No slices of level above and below with a distance of "
-                         + str(distance) + " mm and extent of " + str(extent)
-                         + " mm. Please provide another distance and extent.")
+        raise ValueError(f"No slices of level above and below with a distance of {distance} mm "
+                         f"and extent of {extent} mm. Please provide another distance and extent.")
     if zmin_above == zmax_above:
         logger.warning("Level above all compressions is not available. Only level below will be used for normalization "
                        "instead. If you want to use the level above, please change distance and extent. ")
@@ -477,8 +467,7 @@ def get_slices_upper_lower_level_from_PAM50(compression_level_dict_PAM50, df_met
         not_above = True
     if not_above and not_below:
         raise ValueError("No metrics of level above and below all compressions are available with a distance of "
-                         + str(distance) + " mm and extent of " + str(extent)
-                         + " mm. Please provide another distance and extent.")
+                         f"{distance} mm and extent of {extent} mm. Please provide another distance and extent.")
     # Take last available slice if extent is out of range
     if zmin_below not in df_metrics_PAM50_short['Slice (I->S)'].to_list():
         zmin_below = min(df_metrics_PAM50_short['Slice (I->S)'].to_list())
@@ -573,12 +562,12 @@ def main(argv: Sequence[str]):
     sex = arguments.sex
     age = arguments.age
     mode = arguments.mode
-    metric = 'MEAN(' + arguments.metric + ')'  # Adjust for csv file columns name
+    metric = f'MEAN({arguments.metric})'  # Adjust for csv file columns name
     if arguments.o is not None:
         fname_out = arguments.o
     else:
         path, file_name, ext = extract_fname(get_absolute_path(arguments.i))
-        fname_out = os.path.join(path, file_name + '_compression_metrics' + '.csv')
+        fname_out = os.path.join(path, f'{file_name}_compression_metrics.csv')
     # Check if segmentation, compression labels, and vertebral label files have same dimensions
     img_seg = Image(fname_segmentation).change_orientation('RPI')
     img_labels = Image(fname_labels).change_orientation('RPI')
@@ -590,8 +579,13 @@ def main(argv: Sequence[str]):
                              f"Please verify that your compression labels and vertebral labels were done in the same space as your input segmentation.")
     path_ref = os.path.join(__data_dir__, 'PAM50_normalized_metrics')
     # Fetch the subfolder that contains the "sub-{site}_{contrast}_PAM50.csv" files
-    path_ref_hc = next((folder for (folder, _, filenames) in os.walk(path_ref)
-                        if any((f.startswith('sub-') and f.endswith('.csv')) for f in filenames)), None)
+    # It is in the spinal_cord folder of the data directory if it exists, otherwise it is in the first subfolder of the PAM50_normalized_metrics folder
+    path_ref_hc_spinal_cord = os.path.join(path_ref, 'spinal_cord')
+    if os.path.isdir(path_ref_hc_spinal_cord):
+        path_ref_hc = path_ref_hc_spinal_cord
+    else:
+        path_ref_hc = next((folder for (folder, _, filenames) in os.walk(path_ref)
+                            if any((f.startswith('sub-') and f.endswith('.csv')) for f in filenames)), None)
     # Check if path_ref with normalized metrics exists
     if arguments.normalize_hc and not os.path.isdir(path_ref):
         raise FileNotFoundError(f"Directory with normalized PAM50 metrics {path_ref} does not exist.\n"
@@ -620,7 +614,7 @@ def main(argv: Sequence[str]):
     # -----------------------------------------------------------
     # Call sct_process_segmentation to get morphometrics perslice in native space
     path, file_name, ext = extract_fname(get_absolute_path(arguments.i))
-    fname_metrics = os.path.join(path, file_name + '_metrics' + '.csv')
+    fname_metrics = os.path.join(path, f'{file_name}_metrics.csv')
     # If vertebral labeling file is provided, use it for the sct_process_segmentation call
     if arguments.vertfile:
         sct_process_segmentation.main(argv=['-i', fname_segmentation, '-vertfile', fname_vertfile, '-perslice', '1', '-o', fname_metrics])
@@ -660,7 +654,7 @@ def main(argv: Sequence[str]):
         else:
             list_HC = None
         # Call sct_process_segmentation to get morphometrics perslice in PAM50 space
-        fname_metrics_PAM50 = os.path.join(path, file_name + '_metrics_PAM50' + '.csv')
+        fname_metrics_PAM50 = os.path.join(path, f'{file_name}_metrics_PAM50.csv')
         sct_process_segmentation.main(argv=['-i', fname_segmentation, '-vertfile', fname_vertfile, '-normalize-PAM50', '1',
                                       '-perslice', '1', '-o', fname_metrics_PAM50])
         # Get PAM50 slice thickness

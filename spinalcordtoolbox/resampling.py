@@ -64,8 +64,8 @@ def resample_nib(image, new_size=None, new_size_type=None, image_dest=None, inte
         original_dtype = img.get_data_dtype()
         img = nib.Nifti1Image(img.get_fdata(), img.header.get_best_affine(), img.header)
         img.set_data_dtype(img.dataobj.dtype)
-        logger.warning("Converting image from type '%s' to type '%s' for %s interpolation",
-                       original_dtype, img.get_data_dtype(), interpolation)
+        logger.debug("Converting image from type '%s' to type '%s' for %s interpolation",
+                     original_dtype, img.get_data_dtype(), interpolation)
 
     if image_dest is None:
         # Get dimensions of data
@@ -103,7 +103,7 @@ def resample_nib(image, new_size=None, new_size_type=None, image_dest=None, inte
         # Generate 3d affine transformation: R
         affine = img.affine[:4, :4]
         affine[3, :] = np.array([0, 0, 0, 1])  # satisfy to nifti convention. Otherwise it grabs the temporal
-        logger.debug('Affine matrix: \n' + str(affine))
+        logger.debug(f'Affine matrix: \n{affine}')
         R = np.eye(4)
         for i in range(3):
             try:

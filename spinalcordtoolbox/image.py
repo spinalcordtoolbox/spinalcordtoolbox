@@ -79,6 +79,24 @@ def rpi_slice_to_orig_orientation(dim, orig_orientation, slice_number, axis):
     return (dim[axis] - 1 - slice_number) if inversion[axis] == -1 else slice_number
 
 
+def orig_orientation_to_rpi_slice(slice_number, img_src):
+    """Reorient an SI slice number to the corresponding SI slice number in RPI orientation."""
+    # TODO: This is basically a special case of `reorient_coordinates`, with similar function signature. Like
+    #       `rpi_slice_to_orig_orientation`, this function should be rewritten in a way that de-duplicates the API. The
+    #       only reason this is kept separate is to highlight another niche case of slice-reorientation that should be
+    #       considered when refactoring the API, and to consider various ways of doing the same thing.
+    #       Of note about this implementation is that:
+    #         1. We only need to convert a single value.
+    #         2. We don't want to reorient a whole coordinate, just the SI slice.
+    #         3. We already know the world axis (SI), and need to find the voxel axis (x/y/z) based on orig orientation.
+    orig_orientation = img_src.orientation
+    axis = next(orig_orientation.index(si) for si in ("I", "S") if si in orig_orientation)
+    coord = [0, 0, 0]
+    coord[axis] = slice_number
+    coord_rpi = Coordinate(coord.copy()).permute(img_src, "RPI", mode='absolute')
+    return coord_rpi[2]
+
+
 def reorient_coordinates(coords, img_src, orient_dest, mode='absolute'):
     """
     Reorient coordinates from source image orientation to destination orientation.
@@ -173,7 +191,7 @@ class Slicer(object):
             raise NotImplementedError()
 
         if idx >= self._nb_slices:
-            raise IndexError("I just have {} slices!".format(self._nb_slices))
+            raise IndexError(f"I just have {self._nb_slices} slices!")
 
         return self._data[:, :, idx]
 
@@ -228,7 +246,7 @@ class SlicerOneAxis(object):
             raise NotImplementedError()
 
         if idx >= self.nb_slices:
-            raise IndexError("I just have {} slices!".format(self.nb_slices))
+            raise IndexError(f"I just have {self.nb_slices} slices!")
 
         if self.direction == -1:
             idx = self.nb_slices - 1 - idx
@@ -272,8 +290,7 @@ def check_affines_match(im):
         hdr2.set_qform(hdr.get_sform())
     except np.linalg.LinAlgError:
         # See https://github.com/spinalcordtoolbox/spinalcordtoolbox/issues/3097
-        logger.warning("The sform for {} is uninitialized and may cause unexpected behaviour."
-                       ''.format(im.absolutepath))
+        logger.warning(f"The sform for {im.absolutepath} is uninitialized and may cause unexpected behaviour.")
 
         if im.absolutepath is None:
             logger.error("Internal code has produced an image with an uninitialized sform. "
@@ -463,8 +480,8 @@ class Image(object):
 
         dtype_header = self.hdr.get_data_dtype()
         if dtype_header != dtype_data:
-            logger.warning(f"Image header specifies datatype '{dtype_header}', but array is of type "
-                           f"'{dtype_data}'. Header metadata will be overwritten to use '{dtype_data}'.")
+            logger.debug(f"Image header specifies datatype '{dtype_header}', but array is of type "
+                         f"'{dtype_data}'. Header metadata will be overwritten to use '{dtype_data}'.")
             self.hdr.set_data_dtype(dtype_data)
 
     def loadFromPath(self, path, mmap, verbose):
@@ -884,7 +901,7 @@ def compute_dice(image1, image2, mode='3d', label=1, zboundaries=False):
     """
     MODES = ['3d', '2d-slices']
     if mode not in MODES:
-        raise ValueError('\n\nERROR: mode must be one of these values:' + ',  '.join(MODES))
+        raise ValueError(f'\n\nERROR: mode must be one of these values:{",  ".join(MODES)}')
 
     dice = 0.0  # default value of dice is 0
 
@@ -1275,7 +1292,7 @@ def change_type(im_src, dtype, im_dst=None):
             if min_in >= 0:  # unsigned
                 if max_in <= np.iinfo(np.uint8).max:
                     dtype = np.uint8
-                elif max_in <= np.iinfo(np.uint16):
+                elif max_in <= np.iinfo(np.uint16).max:
                     dtype = np.uint16
                 elif max_in <= np.iinfo(np.uint32).max:
                     dtype = np.uint32
@@ -1345,7 +1362,7 @@ def to_dtype(dtype):
     if isinstance(dtype, str):
         return np.dtype(dtype)
 
-    raise TypeError("data type {}: {} not understood".format(dtype.__class__, dtype))
+    raise TypeError(f"data type {dtype.__class__}: {dtype} not understood")
 
 
 def zeros_like(img, dtype=None):
@@ -1469,7 +1486,7 @@ def split_img_data(src_img: Image, dim, squeeze_data=True):
             im_out.data = dat.reshape(tuple([x for (idx_shape, x) in enumerate(data.shape) if idx_shape != dim]))
         else:
             im_out.data = dat
-        im_out.absolutepath = add_suffix(src_img.absolutepath, "_{}{}".format(dim_list[dim].upper(), str(idx_img).zfill(4)))
+        im_out.absolutepath = add_suffix(src_img.absolutepath, f"_{dim_list[dim].upper()}{idx_img:04}")
         im_out_list.append(im_out)
 
     return im_out_list
