@@ -227,7 +227,7 @@ def test_sct_process_segmentation_check_spinal_level(tmp_path):
     """ Run sct_process_segmentation with -spinal-level-file"""
     filename = str(tmp_path / 'tmp_file_out.csv')
     sct_process_segmentation.main(argv=['-i', sct_test_path('t2', 't2_seg-manual.nii.gz'),
-                                        '-vert', '1:10', '-perslice', '1',
+                                        '-spinal', '1:10', '-perslice', '1',
                                         '-spinal-level-file', sct_test_path('t2', 't2_seg-manual_labeled.nii.gz'), '-o', filename])
     with open(filename, "r") as csvfile:
         reader = csv.DictReader(csvfile, delimiter=',')
