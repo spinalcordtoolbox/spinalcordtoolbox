@@ -16,11 +16,11 @@ This is equivalent to the MSCC (maximum spinal cord compression) metric (`Miyanj
 
 .. code:: sh
 
-   sct_compute_compression -i t2_compressed_seg.nii.gz -vertfile t2_compressed_seg_labeled.nii.gz -l t2_compressed_labels-compression.nii.gz -metric diameter_AP -normalize-hc 0 -o ap_ratio.csv
+   sct_compute_compression -i t2_compressed_seg.nii.gz -discfile t2_compressed_totalspineseg_discs.nii.gz -l t2_compressed_labels-compression.nii.gz -metric diameter_AP -normalize-hc 0 -o ap_ratio.csv
 
 :Input arguments:
    - ``-i`` : The input segmentation file.
-   - ``-vertfile`` : Vertebral labeling file.
+   - ``-discfile`` : Intervertebral disc labels, used to identify the vertebral levels.
    - ``-l`` : Compression labels file.
    - ``-metric``: Metric to compute ratio: diameter_AP (default).
    - ``-normalize-hc``: Set to 1 to normalize the metrics using a database of healthy controls. Set to 0 to not normalize.
@@ -50,11 +50,11 @@ We will add the flag ``-normalize-hc`` to use a database of adult healthy partic
 
 .. code:: sh
 
-   sct_compute_compression -i t2_compressed_seg.nii.gz -vertfile t2_compressed_seg_labeled.nii.gz -l t2_compressed_labels-compression.nii.gz -metric diameter_AP -normalize-hc 1 -o ap_ratio_norm_PAM50.csv
+   sct_compute_compression -i t2_compressed_seg.nii.gz -discfile t2_compressed_totalspineseg_discs.nii.gz -l t2_compressed_labels-compression.nii.gz -metric diameter_AP -normalize-hc 1 -o ap_ratio_norm_PAM50.csv
 
 :Input arguments:
    - ``-i`` : The input segmentation file.
-   - ``-vertfile`` : Vertebral labeling file.
+   - ``-discfile`` : Intervertebral disc labels, used to identify the vertebral levels.
    - ``-l`` : Compression labels file.
    - ``-metric``: Metric to compute ratio: diameter_AP (default).
    - ``-normalize-hc``: Set to 1 to normalize the metrics using a database of healthy controls. Set to 0 to not normalize.

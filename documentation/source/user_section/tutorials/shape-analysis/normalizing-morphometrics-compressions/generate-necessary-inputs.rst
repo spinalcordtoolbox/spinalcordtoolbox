@@ -8,7 +8,7 @@ The :ref:`sct_compute_compression` command uses the shape metric of the spinal c
 To use :ref:`sct_compute_compression`, we need the 3 following input files:
 
 1. Spinal cord segmentation
-2. Vertebral labels
+2. Intervertebral disc labels
 3. Compression labels (``t2_compressed_label-compression.nii.gz``)
 
 These input files can be generated using the commands below. However, if you would like to save some time, you can also acquire the generated files directly by downloading :sct_tutorial_data:`data_normalizing-morphometrics-compression.zip`.
@@ -31,20 +31,20 @@ These input files can be generated using the commands below. However, if you wou
    - ``t2_compressed_seg.nii.gz`` : Spinal cord segmentation.
 
 
-2. Label the vertebral levels
------------------------------
+2. Label the intervertebral discs
+---------------------------------
 .. code:: sh
 
-   sct_label_vertebrae -i t2_compressed.nii.gz -s t2_compressed_seg.nii.gz -c t2 -qc ~/qc_singleSubj
+   sct_deepseg spine -i t2_compressed.nii.gz -qc ~/qc_singleSubj
 
 :Input arguments:
+   - ``spine``: Task to perform. Here, we are using ``spine`` (TotalSpineSeg) to label the intervertebral discs.
    - ``-i`` : The input image file.
-   - ``-s`` : Spinal cord segmentation.
-   - ``-c`` : Contrast of the input image.
    - ``-qc`` : Directory for Quality Control reporting.
 
 :Output files/folders:
-   - ``t2_compressed_seg_labeled.nii.gz`` : Spinal cord vertebral labels.
+   - ``t2_compressed_totalspineseg_discs.nii.gz`` : Single-voxel intervertebral disc labels.
+   - ``t2_compressed_totalspineseg_all.nii.gz`` : Segmentation of the vertebrae, intervertebral discs, spinal cord and spinal canal.
 
 
 3a. Label spinal cord compression sites (interactive viewer)
