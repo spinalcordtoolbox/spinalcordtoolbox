@@ -4,7 +4,11 @@ name: Compare course commands
 # course deck. See `scripts/compare_commands.py`, and `scripts/compare_commands_allowlist.yml` for the accepted
 # differences. Slide edits can't trigger a workflow, so it also runs weekly.
 
+# FIXME: Temporary, to show the workflow on this PR. Before merging, remove the `pull_request` trigger and set
+#        `COURSE_REF` back to `master`.
+
 on:
+  pull_request:  # FIXME: remove before merging
   schedule:
     - cron: '0 7 * * 1'  # Mondays, 07:00 UTC
   workflow_dispatch:
@@ -21,7 +25,7 @@ on:
 
 env:
   # The ref compared in both repos when none is given
-  COURSE_REF: master
+  COURSE_REF: jn/course-sync-course-2026  # FIXME: change back to `master` before merging
 
 jobs:
   compare-commands:
