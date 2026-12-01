@@ -1,5 +1,5 @@
 """
-Functions dealing with metrics aggregation (mean, std, etc.) across slices and/or vertebral levels
+Functions dealing with metrics aggregation (mean, std, etc.) across slices and/or vertebral/spinal levels
 
 Copyright (c) 2019 Polytechnique Montreal <www.neuro.polymtl.ca>
 License: see the file LICENSE
@@ -262,7 +262,7 @@ def aggregate_per_slice_or_level(metric, mask=None, slices=[], levels=[], distan
     :param metric: Class Metric(): data to aggregate.
     :param mask: Class Metric(): mask to use for aggregating the data. Optional.
     :param slices: List[int]: Slices to aggregate metric from. If empty, select all slices.
-    :param levels: List[int]: Vertebral levels to aggregate metric from. It respects the restriction to "slices".
+    :param levels: List[int]: Vertebral/spinal levels to aggregate metric from. It respects the restriction to "slices".
     :param distance_pmj: float: Distance from Ponto-Medullary Junction (PMJ) in mm.
     :param Bool perslice: Aggregate per slice (True) or across slices (False)
     :param Bool perlevel: Aggregate per level (True) or across levels (False). Has priority over "perslice".
@@ -275,15 +275,15 @@ def aggregate_per_slice_or_level(metric, mask=None, slices=[], levels=[], distan
     """
     if fname_levels is not None:
         # Assumption: fname_levels image will only ever be 3D or 4D
-        vert_level_slices = Image(fname_levels).change_orientation('RPI').data.shape[2]
+        level_slices = Image(fname_levels).change_orientation('RPI').data.shape[2]
         # Get slices ('z') from metrics regardless of whether they're 1D [z], 3D [x, y, z], and 4D [x, y, z, t]
         metric_slices = metric.data.shape[2] if len(metric.data.shape) >= 3 else metric.data.shape[0]
-        if vert_level_slices != metric_slices:
-            raise ValueError(f"Shape mismatch between vertfile [{vert_level_slices}] and metric [{metric_slices}]). "
-                             f"Please verify that your vertfile has the same number of slices as your input image, "
-                             f"and that your metric is RPI/LPI oriented.")
+        if level_slices != metric_slices:
+            raise ValueError(f"Shape mismatch between vertebral/spinal level file [{level_slices}] and metric "
+                             f"[{metric_slices}]). Please verify that your vertebral/spinal level file has the same "
+                             f"number of slices as your input image, and that your metric is RPI/LPI oriented.")
         # Fetch fname_levels
-        im_vert_level = Image(fname_levels).change_orientation('RPI')
+        im_level = Image(fname_levels).change_orientation('RPI')
 
     # If perslice is specified, put distance_pmj to None to prioritize perslice
     if perslice:
@@ -301,34 +301,34 @@ def aggregate_per_slice_or_level(metric, mask=None, slices=[], levels=[], distan
         slices = range(metric.data.shape[ndim-1])
 
     # aggregation based on levels
-    vertgroups = None
+    levelgroups = None
     if levels:
         # slicegroups = [(0, 1, 2), (3, 4, 5), (6, 7, 8)]
-        slicegroups = [tuple(get_slices_from_vertebral_levels(im_vert_level, level)) for level in levels]
+        slicegroups = [tuple(get_slices_from_vertebral_levels(im_level, level)) for level in levels]
         # Intersection between specified slices and each element of slicegroups
         slicegroups = [tuple(set(slicegroup) & set(slices)) for slicegroup in slicegroups]
         if perlevel:
-            # vertgroups = [(2,), (3,), (4,)]
-            vertgroups = [tuple([level]) for level in levels]
+            # levelgroups = [(2,), (3,), (4,)]
+            levelgroups = [tuple([level]) for level in levels]
         elif perslice:
             # slicegroups = [(0,), (1,), (2,), (3,), (4,), (5,), (6,), (7,), (8,)]
             slicegroups = [tuple([i]) for i in functools.reduce(operator.concat, slicegroups)]  # reduce to individual tuple
-            # vertgroups = [(2,), (2,), (2,), (3,), (3,), (3,), (4,), (4,), (4,)]
-            vertgroups = [tuple([get_vertebral_level_from_slice(im_vert_level, i[0])]) for i in slicegroups]
+            # levelgroups = [(2,), (2,), (2,), (3,), (3,), (3,), (4,), (4,), (4,)]
+            levelgroups = [tuple([get_vertebral_level_from_slice(im_level, i[0])]) for i in slicegroups]
         # output aggregate metric across levels
         else:
             # slicegroups = [(0, 1, 2, 3, 4, 5, 6, 7, 8)]
             slicegroups = [tuple([val for sublist in slicegroups for val in sublist])]  # flatten into single tuple
-            # vertgroups = [(2, 3, 4)]
-            vertgroups = [tuple([level for level in levels])]
+            # levelgroups = [(2, 3, 4)]
+            levelgroups = [tuple([level for level in levels])]
     # aggregation based on slices
     else:
         if perslice:
             # slicegroups = [(0,), (1,), (2,), (3,), (4,), (5,), (6,), (7,), (8,)]
             slicegroups = [tuple([slice]) for slice in slices]
-            # vertgroups = [(2,), (2,), (2,), (3,), (3,), (3,), (4,), (4,), (4,)]
+            # levelgroups = [(2,), (2,), (2,), (3,), (3,), (3,), (4,), (4,), (4,)]
             if fname_levels is not None:
-                vertgroups = [tuple([get_vertebral_level_from_slice(im_vert_level, i[0])]) for i in slicegroups]
+                levelgroups = [tuple([get_vertebral_level_from_slice(im_level, i[0])]) for i in slicegroups]
         else:
             # slicegroups = [(0, 1, 2, 3, 4, 5, 6, 7, 8)]
             slicegroups = [tuple(slices)]
@@ -336,11 +336,11 @@ def aggregate_per_slice_or_level(metric, mask=None, slices=[], levels=[], distan
     # loop across slice group
     for i, slicegroup in enumerate(slicegroups):
         # Skip empty slicegroups. This can occur if, for example, the user requests vertlevels that are not in the
-        # data. e.g. -vert 4:7 but data only has 5+6. In that case, vertgroups = [(4,), (5,), (6,), (7,)] but
+        # data. e.g. -vert 4:7 but data only has 5+6. In that case, levelgroups = [(4,), (5,), (6,), (7,)] but
         # slicegroups = [(), (2,), (1,), ()].
         if not slicegroup:
-            warning_msg_vert = f" (vertebral level {vertgroups[i]})" if vertgroups else ""
-            logging.warning(f"WARNING: No slices present in slicegroup {i}{warning_msg_vert}. "
+            warning_msg = f" (vertebral/spinal level {levelgroups[i]})" if levelgroups else ""
+            logging.warning(f"WARNING: No slices present in slicegroup {i}{warning_msg}. "
                             f"Please check that your requested slices/levels are present in the input data files.")
             continue
 
@@ -362,10 +362,10 @@ def aggregate_per_slice_or_level(metric, mask=None, slices=[], levels=[], distan
 
         # add level info
         level_column_name = "SpinalLevel" if spinal_level else "VertLevel"
-        if vertgroups is None:
+        if levelgroups is None:
             agg_metric[slicegroup][level_column_name] = None
         else:
-            agg_metric[slicegroup][level_column_name] = vertgroups[slicegroups.index(slicegroup)]
+            agg_metric[slicegroup][level_column_name] = levelgroups[slicegroups.index(slicegroup)]
             if agg_metric[slicegroup][level_column_name][0] is None:
                 agg_metric[slicegroup][level_column_name] = None
         # Loop across functions (e.g.: MEAN, STD)
@@ -602,7 +602,7 @@ def save_as_csv(agg_metric, fname_out, level_column_name="VertLevel", fname_in=N
             line.append(__version__)  # SCT Version
             line.append(fname_in)  # file name associated with the results
             line.append(parse_num_list_inv(slicegroup))  # list all slices in slicegroup
-            line.append(parse_num_list_inv(agg_metric[slicegroup][level_column_name]))  # list vertebral levels
+            line.append(parse_num_list_inv(agg_metric[slicegroup][level_column_name]))  # list vertebral/spinal levels
             if agg_metric[slicegroup]['DistancePMJ'] is not None:
                 line.append(str(agg_metric[slicegroup]['DistancePMJ']))  # distance from PMJ
             else:
