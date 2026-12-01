@@ -152,8 +152,8 @@ sct_process_segmentation -i t2_seg.nii.gz -discfile t2_totalspineseg_discs.nii.g
 cd ../t2_compression
 # Segment the spinal cord of the compressed spine
 sct_deepseg spinalcord -i t2_compressed.nii.gz -qc ~/qc_singleSubj
-# Label the vertebrae using the compressed spinal cord segmentation
-sct_label_vertebrae -i t2_compressed.nii.gz -s t2_compressed_seg.nii.gz -c t2 -qc ~/qc_singleSubj
+# Label the intervertebral discs (using totalspineseg)
+sct_deepseg spine -i t2_compressed.nii.gz -qc ~/qc_singleSubj
 # Generate labels for each spinal cord compression site.
 # Note: Normally this would be done manually using fsleyes' "Edit mode -> Create mask" functionality. (Uncomment below)
 #
@@ -163,9 +163,9 @@ sct_label_vertebrae -i t2_compressed.nii.gz -s t2_compressed_seg.nii.gz -c t2 -q
 # sake of reproducing the results in the tutorial.
 sct_label_utils -i t2_compressed.nii.gz -create 30,152,99,1.0:30,156,118,1.0:30,157,140,1.0:31,160,159,1.0 -o t2_compressed_labels-compression.nii.gz
 # Compute ratio between AP-diameter at level of compression vs. above/below
-sct_compute_compression -i t2_compressed_seg.nii.gz -vertfile t2_compressed_seg_labeled.nii.gz -l t2_compressed_labels-compression.nii.gz -metric diameter_AP -normalize-hc 0 -o ap_ratio.csv
+sct_compute_compression -i t2_compressed_seg.nii.gz -discfile t2_compressed_totalspineseg_discs.nii.gz -l t2_compressed_labels-compression.nii.gz -metric diameter_AP -normalize-hc 0 -o ap_ratio.csv
 # Compute ratio of AP diameter, normalized with healthy controls using `-normalize-hc 1`.
-sct_compute_compression -i t2_compressed_seg.nii.gz -vertfile t2_compressed_seg_labeled.nii.gz -l t2_compressed_labels-compression.nii.gz -metric diameter_AP -normalize-hc 1 -o ap_ratio_norm_PAM50.csv
+sct_compute_compression -i t2_compressed_seg.nii.gz -discfile t2_compressed_totalspineseg_discs.nii.gz -l t2_compressed_labels-compression.nii.gz -metric diameter_AP -normalize-hc 1 -o ap_ratio_norm_PAM50.csv
 
 # Canal segmentation
 sct_deepseg canal -i t2_compressed.nii.gz -o t2_compressed_canal_seg.nii.gz -qc ~/qc_singleSubj
