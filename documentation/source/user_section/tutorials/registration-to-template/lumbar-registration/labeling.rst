@@ -40,6 +40,11 @@ In this case, voxel accuracy **is** important, because the conus medullaris labe
 Because of the necessary precision, we recommend that you use Option 2 by following these steps:
 
 - Open the anatomical image in an image viewer such as FSLeyes, then overlay the spinal cord segmentation on top.
+
+  .. code:: sh
+
+     fsleyes t2_lumbar.nii.gz -cm greyscale t2_lumbar_seg.nii.gz -cm red &
+
 - Move your cursor to the tapered end of the spinal cord.
 - Adjust the coordinate in all 3 axes to ensure the the cursor is within 0-1 voxel of the edges of the segmentation.
 - Take note of the coordinate, and provide it to the command below.

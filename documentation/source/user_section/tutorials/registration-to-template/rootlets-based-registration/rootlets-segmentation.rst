@@ -12,6 +12,7 @@ Run the following command to segment the spinal nerve rootlets from the input im
 .. code:: sh
 
    sct_deepseg rootlets -i t2.nii.gz -qc ~/qc_singleSubj
+   fsleyes t2.nii.gz -cm greyscale t2_rootlets.nii.gz -cm subcortical -a 70.0 &
 
 :Input arguments:
     - ``rootlets`` : Task to perform. In our case, we use the ``rootlets`` task.

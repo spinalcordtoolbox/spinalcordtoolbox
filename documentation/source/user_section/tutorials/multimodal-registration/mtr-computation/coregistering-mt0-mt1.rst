@@ -9,6 +9,7 @@ To align the images, we will coregister them together. In other words, we will c
 
    sct_register_multimodal -i mt0.nii.gz -d mt1.nii.gz -dseg mt1_seg.nii.gz -m mask_mt1.nii.gz \
                            -param step=1,type=im,algo=slicereg,metric=CC -x spline -qc ~/qc_singleSubj
+   fsleyes mt1.nii.gz mt0_reg.nii.gz &
 
 :Input arguments:
    - ``-i`` : Source image.

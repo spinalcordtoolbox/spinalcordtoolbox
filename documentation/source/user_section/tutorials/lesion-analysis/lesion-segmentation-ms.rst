@@ -22,6 +22,7 @@ You can try ``lesion_ms`` on the sample T2w image ``single_subject/data/t2_ms/t2
    sct_deepseg spinalcord -i t2.nii.gz -qc ~/qc_singleSubj
    # Run sct_deepseg
    sct_deepseg lesion_ms -i t2.nii.gz -qc ~/qc_singleSubj -qc-seg t2_seg.nii.gz -single-fold
+   fsleyes t2.nii.gz -cm greyscale t2_lesion_seg.nii.gz -cm red -a 70.0 &
 
 :Input arguments:
     - ``lesion_ms``: Task

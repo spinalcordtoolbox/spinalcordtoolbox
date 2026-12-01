@@ -19,6 +19,7 @@ Run the following command to segment the lesion using ``SCIseg`` from the input 
 .. code:: sh
 
    sct_deepseg lesion_sci_t2 -i t2.nii.gz -qc ~/qc_singleSubj
+   fsleyes t2.nii.gz -cm greyscale t2_sc_seg.nii.gz -cm red -a 70.0 t2_lesion_seg.nii.gz -cm blue-lightblue -a 70.0 &
 
 :Input arguments:
    - ``lesion_sci_t2`` : Task to perform. In our case, we use the ``SCIseg`` model via the ``lesion_sci_t2`` task
