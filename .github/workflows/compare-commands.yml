@@ -7,6 +7,8 @@ name: Compare course commands
 # FIXME: Temporary, to show the workflow on this PR. Before merging, remove the `pull_request` trigger and set
 #        `COURSE_REF` back to `master`.
 
+# This should now pass, as of 2026-12-01!
+
 on:
   pull_request:  # FIXME: remove before merging
   schedule:
