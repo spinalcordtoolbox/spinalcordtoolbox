@@ -778,9 +778,7 @@ def main(argv: Sequence[str]):
         if arguments.spinal_level_file is not None:
             fname_levels = arguments.spinal_level_file
         else:
-            logger.info("No -spinal-level-file argument provided. Attempting to get SpinalLevel "
-                        "information from local PAM50 warped template file (if it exists).")
-            fname_levels = os.path.join('.', 'label', 'template', 'PAM50_spinal_levels.nii.gz')
+            parser.error("Option '-spinal' requires '-spinal-level-file'.")
     else:
         # explicitly vertebral, or implicit default
         is_vertebral = True
