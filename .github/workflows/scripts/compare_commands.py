@@ -355,7 +355,7 @@ class Diff:
     script: Cmd = None
     copy: Cmd = None
     allowed_by: str = ""
-    course: bool = False    # accepted as a course-specific difference (slides only)
+    category: str = ""      # the allowlist category of `allowed_by`
     repeat: bool = False    # a match against a step that the copy shows once, but the script repeats
 
     @property
@@ -421,12 +421,14 @@ def compare(script_cmds, copy_cmds, optional_ok=(), copy_shows_once=False):
 # ---------------------------------------------------------------------------
 
 def load_allowlist(path, today):
-    """Entries of the `allowed` and `course` lists. `course` entries only apply to the slides."""
+    """Return `(categories, entries)`: `{id: {label, about}}` in file order, and the entries of every category."""
     data = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.exists() else {}
-    if set(data) - {"allowed", "course"}:
-        raise SystemExit(f"{path}: expected only the `allowed` and `course` lists, got {sorted(data)}")
-    entries = [dict(e, _course=False) for e in data.get("allowed") or []] + \
-        [dict(e, _course=True) for e in data.get("course") or []]
+    categories, entries = {}, []
+    for cat_id, cat in data.items():
+        if not isinstance(cat, dict) or not {"label", "about", "entries"} <= set(cat):
+            raise SystemExit(f"{path}: category `{cat_id}` needs a `label`, an `about` and its `entries`")
+        categories[cat_id] = {"label": cat["label"], "about": " ".join(cat["about"].split())}
+        entries += [dict(e, _category=cat_id) for e in cat["entries"] or []]
     for idx, e in enumerate(entries):
         for key in ("id", "check", "pattern", "reason", "review_by"):
             if key not in e:
@@ -437,7 +439,7 @@ def load_allowlist(path, today):
         if not isinstance(review_by, datetime.date):
             review_by = datetime.date.fromisoformat(str(review_by))
         e["review_by"], e["_expired"], e["_used"] = review_by, review_by < today, 0
-    return entries
+    return categories, entries
 
 
 def apply_allowlist(copy, diffs, entries):
@@ -448,13 +450,11 @@ def apply_allowlist(copy, diffs, entries):
         for e in entries:
             if e["_expired"] or e["check"] != d.kind or not re.search(e["pattern"], d.subject):
                 continue
-            if e["_course"] and copy != "slides":
-                continue
             where = e.get("where")
             prefix = where if str(where).endswith("/") else f"{where}:"  # a folder, or a file (`path:line`)
             if where and where != copy and not any(loc == where or loc.startswith(prefix) for loc in locs):
                 continue
-            d.allowed_by, d.course = e["id"], e["_course"]
+            d.allowed_by, d.category = e["id"], e["_category"]
             e["_used"] += 1
             break
 
@@ -550,31 +550,41 @@ def check_counts(script_cmds, r):
     assert len(script_cmds) - k.count("missing") - repeats + k.count("extra") == r["n"], (len(script_cmds), r["n"])
 
 
-def summary_block(n_script, r, mark):
+def accepted_breakdown(ds, labels):
+    """e.g. `6 cd commands, 3 multi_subject commands`: accepted `cd` commands count as "cd", whatever their category
+    (they're inconsequential); the rest count under their category's label, in allowlist order."""
+    counts = {"cd": 0, **{label: 0 for label in labels.values()}}
+    for d in ds:
+        cmd = d.copy if d.kind == "extra" else d.script
+        counts["cd" if cmd.key.startswith("cd ") else labels[d.category]] += 1
+    return ", ".join(plural(n, f"{label} command") for label, n in counts.items() if n)
+
+
+def summary_block(n_script, r, mark, categories):
     """The lines under one source, e.g.:
 
-        ✅ 98 matched      (of 138)
-        ❌  5 missing (+22 accepted)
-        ❌  9 changed  (+4 accepted)
-        ❌ +5 extra    (+8 accepted)
+        ✅ 119 matched (of 142)
+        ✅   0 missing (+19 accepted: 1 cd command, 6 superseded commands, 5 algo=dl commands, ...)
+        ✅   0 changed (+2 accepted: 1 data setup command, 1 interactive command)
+        ❌  +5 extra   (+11 accepted: 6 cd commands, 3 multi_subject commands, 2 deck-only commands)
 
-    The first numbers are what's left to review, and add up to the diffs below. A command commented out on one side
-    only counts as changed.
+    The first numbers are what's left to review, and add up to the diffs below. The accepted ones are broken down by
+    allowlist category (see `accepted_breakdown`). A command commented out on one side only counts as changed.
     """
     diffs = r["diffs"]
+    labels = {cat_id: cat["label"] for cat_id, cat in categories.items()}
     rows = []
     for kind in ("missing", "changed", "extra"):
         ds = [d for d in diffs if d.kind == kind or (kind == "changed" and d.kind == "optional")]
-        acc = sum(bool(d.allowed_by) for d in ds)
-        todo = len(ds) - acc
-        rows.append((todo, f"+{todo}" if kind == "extra" else str(todo), kind, f"(+{acc} accepted)" if acc else ""))
+        acc = [d for d in ds if d.allowed_by]
+        todo = len(ds) - len(acc)
+        rows.append((todo, f"+{todo}" if kind == "extra" else str(todo), kind,
+                     f"(+{len(acc)} accepted: {accepted_breakdown(acc, labels)})" if acc else ""))
     matched = str(sum(d.kind == "match" for d in diffs))
     w = max([len(matched)] + [len(count) for _, count, _, _ in rows])
-    of = f"(of {n_script})"
-    aw = max([len(of)] + [len(a) for *_, a in rows])
-    lines = [f"   {mark(True)} {matched:>{w}} {'matched':<7} {of:>{aw}}"]
+    lines = [f"   {mark(True)} {matched:>{w}} {'matched':<7} (of {n_script})"]
     for todo, count, kind, acc in rows:
-        lines.append(f"   {mark(not todo)} {count:>{w}} {kind:<7} {acc:>{aw}}".rstrip())
+        lines.append(f"   {mark(not todo)} {count:>{w}} {kind:<7} {acc}".rstrip())
     if r.get("byte_identical") is not None:
         same = r["byte_identical"] or all(d.allowed_by for d in diffs if d.kind == "bytes")
         lines.append(f"   {mark(same)} {'byte-identical' if r['byte_identical'] else 'file text differs (see below)'}")
@@ -628,7 +638,7 @@ def hunks(diffs, all_diffs, script_cmds, copy, style):
     return out
 
 
-def report(meta, script_cmds, results, entries, problems, style, show_accepted):
+def report(meta, script_cmds, results, categories, entries, problems, style, show_accepted):
     """`results` maps copy -> dict(n, diffs, ref, byte_identical, byte_diff) or dict(error)."""
     for r in results.values():
         if not r.get("error"):
@@ -665,7 +675,7 @@ def report(meta, script_cmds, results, entries, problems, style, show_accepted):
         if r.get("error"):
             out += [f"{mark(False)} {NAMES[c]} (source: {r['ref']})", f"   {mark(False)} could not be read"]
             continue
-        out += [f"{mark(not todo[c] and c not in text_diff)} {NAMES[c]} (source: {r['ref']})"] + summary_block(n, r, mark)
+        out += [f"{mark(not todo[c] and c not in text_diff)} {NAMES[c]} (source: {r['ref']})"] + summary_block(n, r, mark, categories)
     if "slides" not in results:
         out += ["", f"   slides: {meta['slides']}"]
     out += style.end_fence()
@@ -695,13 +705,18 @@ def report(meta, script_cmds, results, entries, problems, style, show_accepted):
             if not items:
                 continue
             out += ["", style.bold(f"Accepted: {NAMES[c]} ({len(items)})")]
-            for e in entries:
-                ds = [d for d in items if d.allowed_by == e["id"]]
-                if not ds:
+            for cat_id, cat in categories.items():
+                in_cat = [d for d in items if d.category == cat_id]
+                if not in_cat:
                     continue
-                out += ["", f"{style.bold(e['id'])} ({len(ds)}): {reasons[e['id']]}", ""] + style.fence("diff")
-                out += hunks(ds, results[c]["diffs"], script_cmds, c, style)
-                out = out[:-1] + style.end_fence()
+                out += ["", style.bold(f"{cat['label']} ({len(in_cat)})") + f": {cat['about']}"]
+                for e in entries:
+                    ds = [d for d in in_cat if d.allowed_by == e["id"]]
+                    if not ds:
+                        continue
+                    out += ["", f"{style.bold(e['id'])} ({len(ds)}): {reasons[e['id']]}", ""] + style.fence("diff")
+                    out += hunks(ds, results[c]["diffs"], script_cmds, c, style)
+                    out = out[:-1] + style.end_fence()
     elif n_acc:
         out += ["", f"Run with --show-accepted to list the {n_acc} accepted differences and why they're accepted."]
     deck = f" Deck: {meta['deck_url']}" if meta.get("deck_url") else ""
@@ -790,7 +805,7 @@ def main(argv=None):
         if not args.no_slides and not os.path.isfile(args.slides) else ""
     meta["generated"] = f"Generated {datetime.datetime.now(datetime.timezone.utc):%Y-%m-%d %H:%M} UTC"
 
-    entries = load_allowlist(args.allowlist, args.today)
+    categories, entries = load_allowlist(args.allowlist, args.today)
     for copy, r in results.items():
         apply_allowlist(copy, r.get("diffs", []), entries)
     problems = []
@@ -798,10 +813,10 @@ def main(argv=None):
         if e["_expired"]:
             problems.append(f"❌ {e['id']} expired on {e['review_by']}: re-review it, then bump `review_by` or "
                             f"delete it. ({' '.join(e['reason'].split())})")
-        elif not e["_used"] and not (args.no_slides and (e["_course"] or e.get("where") == "slides")):
+        elif not e["_used"] and not (args.no_slides and e.get("where") == "slides"):
             problems.append(f"⚠️ {e['id']} matched nothing; remove it.")
 
-    print(report(meta, script_cmds, results, entries, problems, Style(color), args.show_accepted), end="")
+    print(report(meta, script_cmds, results, categories, entries, problems, Style(color), args.show_accepted), end="")
     failed = any(r.get("error") or any(d.kind != "match" and not d.allowed_by for d in r["diffs"])
                  for r in results.values()) or any(e["_expired"] for e in entries)
     return 1 if failed else 0
