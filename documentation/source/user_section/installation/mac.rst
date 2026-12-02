@@ -21,6 +21,8 @@ If your computer uses Apple silicon (M1, M2, M3, etc.), you can either :
 - Install `Rosetta 2 <https://en.wikipedia.org/wiki/Rosetta_(software)#Rosetta_2>`__. See below for the installation instructions.
 - Use the `Docker installation method <#docker-install-macos>`__ given further down on this page.
 
+SCT currently runs through Rosetta on these computers, so the first SCT command after a reboot may occasionally take 15 to 20 seconds; subsequent runs are fast (see `#4635 <https://github.com/spinalcordtoolbox/spinalcordtoolbox/issues/4635>`__).
+
 Rosetta installation
 ====================
 
@@ -299,15 +301,3 @@ MATLAB took the liberty of setting ``DYLD_LIBRARY_PATH`` and in order for SCT to
 
 Prior to running SCT commands.
 See https://github.com/spinalcordtoolbox/spinalcordtoolbox/issues/405
-
-
-Slow first run after a reboot
------------------------------
-
-On macOS, the first SCT command after a reboot (even ``sct_label_utils -h``) can occasionally take 15 to 20 seconds, while subsequent runs take 1 to 2 seconds. This is a one-time cost of macOS preparing SCT's libraries (mainly Rosetta translation on Apple silicon Macs). To avoid waiting during your work, run any SCT command once after logging in, e.g.:
-
-.. code:: sh
-
-   sct_check_dependencies
-
-For technical details, see `#4635 <https://github.com/spinalcordtoolbox/spinalcordtoolbox/issues/4635>`__.
