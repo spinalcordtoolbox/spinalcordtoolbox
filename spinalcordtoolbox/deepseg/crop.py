@@ -90,8 +90,10 @@ def detect(img, pad_superior, pad_inferior, pad_left, pad_right, pad_anterior, p
     `device` (e.g. "cpu", "cuda:0", or a torch.device) is the device to run the detector on. If None, ultralytics
     picks one automatically.
     """
-    from ultralytics import YOLO
     cls, conf, name = STRUCTURES[structure]
+    # Importing ultralytics and loading the detector can take a while (e.g. on the first run after a reboot)
+    logger.info(f"Loading the {name} detector...")
+    from ultralytics import YOLO
     logger.debug(f"sc-crop: detecting the {name} (padding in mm: superior {pad_superior}, inferior {pad_inferior}, "
                  f"left {pad_left}, right {pad_right}, anterior {pad_anterior}, posterior {pad_posterior})")
 
@@ -106,6 +108,7 @@ def detect(img, pad_superior, pad_inferior, pad_left, pad_right, pad_anterior, p
                  f"{n_z} axial slices")
     # Axial slices from superior to inferior, row 0 = Anterior, column 0 = patient Right, 3 identical channels
     slices = list(np.repeat(data.transpose(2, 1, 0)[::-1, ::-1, :, None], 3, axis=-1))
+    logger.info(f"Detecting the {name} on {n_z} axial slices...")
     results = model.predict(source=slices, imgsz=IMAGE_SIZE, conf=conf, batch=len(slices), verbose=False,
                             device=None if device is None else str(device))
     # Most confident box of the structure on each slice: (slice index, (x1, y1, x2, y2) in pixels)
