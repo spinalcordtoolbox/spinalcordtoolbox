@@ -810,11 +810,11 @@ def main(argv: Sequence[str]):
     # Make sure that the vertebral/spinal level file exists before processing it
     if not os.path.isfile(fname_levels):
         # Discard the default levels file, so that we don't attempt to find vertebral/spinal levels
-        fname_levels = None
         relevant_args = "either -vertfile or -discfile" if is_vertebral else "-spinal-level-file"
         logger.warning(f"{level_column_name} file {fname_levels} does not exist. {level_column_name} information will "
                        f"not be displayed. To use {level_column_name} information, specify {relevant_args}. "
                        f"For generating the required files, please review sct_process_segmentation -h.")
+        fname_levels = None
         # If `fname_levels` is invalid but vert/spinal levels are required, raise an error.
         if normalize_pam50:
             parser.error(f"Option '-normalize-PAM50' requires a valid {level_column_name} file ({relevant_args}).")
