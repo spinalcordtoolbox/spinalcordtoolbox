@@ -21,6 +21,10 @@ If your computer uses Apple silicon (M1, M2, M3, etc.), you can either :
 - Install `Rosetta 2 <https://en.wikipedia.org/wiki/Rosetta_(software)#Rosetta_2>`__. See below for the installation instructions.
 - Use the `Docker installation method <#docker-install-macos>`__ given further down on this page.
 
+.. note::
+
+   SCT currently runs through Rosetta on these computers, so the first SCT command after a reboot may occasionally take 15 to 20 seconds; subsequent runs are fast (see `#4635 <https://github.com/spinalcordtoolbox/spinalcordtoolbox/issues/4635>`__).
+
 Rosetta installation
 ====================
 

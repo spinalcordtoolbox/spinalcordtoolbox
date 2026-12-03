@@ -79,7 +79,7 @@ requirements-parser
 scipy
 scikit-image
 scikit-learn
-totalspineseg[neuropoly]
+totalspineseg[neuropoly]>=20261119
 xlwt
 # - torch<2.6: In January 2025, PyTorch changed the default of `torch.load()` to `weights_only=True`, breaking the
 #              loading of some of our models. We can set `weights_only=False` to retain the old behavior, however
@@ -103,10 +103,8 @@ wquantiles
 # Source: https://github.com/pandas-dev/pandas/pull/49296
 xlsxwriter
 
-# NB: These dependencies belong to `sc_crop`, and were copied over after absorbing the `sc_crop` package into SCT
-pillow>=10.0.0
-pyyaml>=6.0
-ultralytics>=8.0.0
+# The newest crop model was trained with a YOLO26-L model, which I believe requires 8.4 or above.
+ultralytics>=8.4.0
 
 # NB: These dependencies belong to `ivadomed`, and were copied over after absorbing the inference code of the
 # `ivadomed` package into SCT (the rest of its dependencies were only used for training, or are already listed above)

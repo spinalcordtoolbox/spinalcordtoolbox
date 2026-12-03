@@ -1,5 +1,5 @@
 """
-Functions dealing with metrics aggregation (mean, std, etc.) across slices and/or vertebral levels
+Functions dealing with metrics aggregation (mean, std, etc.) across slices and/or vertebral/spinal levels
 
 Copyright (c) 2019 Polytechnique Montreal <www.neuro.polymtl.ca>
 License: see the file LICENSE
@@ -257,35 +257,35 @@ def func_wa(data, mask=None, map_clusters=None):
 
 
 def aggregate_per_slice_or_level(metric, mask=None, slices=[], levels=[], distance_pmj=None, perslice=None,
-                                 perlevel=False, fname_vert_level=None, group_funcs=(('MEAN', func_wa),), map_clusters=None, length_pmj=None):
+                                 perlevel=False, fname_levels=None, level_column_name="VertLevel", group_funcs=(('MEAN', func_wa),), map_clusters=None, length_pmj=None):
     """
     The aggregation will be performed along the last dimension of 'metric' ndarray.
 
     :param metric: Class Metric(): data to aggregate.
     :param mask: Class Metric(): mask to use for aggregating the data. Optional.
     :param slices: List[int]: Slices to aggregate metric from. If empty, select all slices.
-    :param levels: List[int]: Vertebral levels to aggregate metric from. It respects the restriction to "slices".
+    :param levels: List[int]: Vertebral/spinal levels to aggregate metric from. It respects the restriction to "slices".
     :param distance_pmj: float: Distance from Ponto-Medullary Junction (PMJ) in mm.
     :param Bool perslice: Aggregate per slice (True) or across slices (False)
     :param Bool perlevel: Aggregate per level (True) or across levels (False). Has priority over "perslice".
-    :param fname_vert_level: Vertebral level. Could be either an Image or a file name.
+    :param fname_levels: Vertebral/spinal level. Could be either an Image or a file name.
     :param tuple group_funcs: Name and function to apply on metric. Example: (('MEAN', func_wa),)). Note, the function
       has special requirements in terms of i/o. See the definition to func_wa and use it as a template.
     :param map_clusters: list of list of int: See func_map()
     :param length_pmj: distance from the PMJ with corresponding slices.
     :return: Aggregated metric
     """
-    if fname_vert_level is not None:
-        # Assumption: fname_vert_level image will only ever be 3D or 4D
-        vert_level_slices = Image(fname_vert_level).change_orientation('RPI').data.shape[2]
+    if fname_levels is not None:
+        # Assumption: fname_levels image will only ever be 3D or 4D
+        level_slices = Image(fname_levels).change_orientation('RPI').data.shape[2]
         # Get slices ('z') from metrics regardless of whether they're 1D [z], 3D [x, y, z], and 4D [x, y, z, t]
         metric_slices = metric.data.shape[2] if len(metric.data.shape) >= 3 else metric.data.shape[0]
-        if vert_level_slices != metric_slices:
-            raise ValueError(f"Shape mismatch between vertfile [{vert_level_slices}] and metric [{metric_slices}]). "
-                             f"Please verify that your vertfile has the same number of slices as your input image, "
-                             f"and that your metric is RPI/LPI oriented.")
-        # Fetch fname_vert_level
-        im_vert_level = Image(fname_vert_level).change_orientation('RPI')
+        if level_slices != metric_slices:
+            raise ValueError(f"Shape mismatch between vertebral/spinal level file [{level_slices}] and metric "
+                             f"[{metric_slices}]). Please verify that your vertebral/spinal level file has the same "
+                             f"number of slices as your input image, and that your metric is RPI/LPI oriented.")
+        # Fetch fname_levels
+        im_level = Image(fname_levels).change_orientation('RPI')
 
     # If perslice is specified, put distance_pmj to None to prioritize perslice
     if perslice:
@@ -303,34 +303,34 @@ def aggregate_per_slice_or_level(metric, mask=None, slices=[], levels=[], distan
         slices = range(metric.data.shape[ndim-1])
 
     # aggregation based on levels
-    vertgroups = None
+    levelgroups = None
     if levels:
         # slicegroups = [(0, 1, 2), (3, 4, 5), (6, 7, 8)]
-        slicegroups = [tuple(get_slices_from_vertebral_levels(im_vert_level, level)) for level in levels]
+        slicegroups = [tuple(get_slices_from_vertebral_levels(im_level, level)) for level in levels]
         # Intersection between specified slices and each element of slicegroups
         slicegroups = [tuple(set(slicegroup) & set(slices)) for slicegroup in slicegroups]
         if perlevel:
-            # vertgroups = [(2,), (3,), (4,)]
-            vertgroups = [tuple([level]) for level in levels]
+            # levelgroups = [(2,), (3,), (4,)]
+            levelgroups = [tuple([level]) for level in levels]
         elif perslice:
             # slicegroups = [(0,), (1,), (2,), (3,), (4,), (5,), (6,), (7,), (8,)]
             slicegroups = [tuple([i]) for i in functools.reduce(operator.concat, slicegroups)]  # reduce to individual tuple
-            # vertgroups = [(2,), (2,), (2,), (3,), (3,), (3,), (4,), (4,), (4,)]
-            vertgroups = [tuple([get_vertebral_level_from_slice(im_vert_level, i[0])]) for i in slicegroups]
+            # levelgroups = [(2,), (2,), (2,), (3,), (3,), (3,), (4,), (4,), (4,)]
+            levelgroups = [tuple([get_vertebral_level_from_slice(im_level, i[0])]) for i in slicegroups]
         # output aggregate metric across levels
         else:
             # slicegroups = [(0, 1, 2, 3, 4, 5, 6, 7, 8)]
             slicegroups = [tuple([val for sublist in slicegroups for val in sublist])]  # flatten into single tuple
-            # vertgroups = [(2, 3, 4)]
-            vertgroups = [tuple([level for level in levels])]
+            # levelgroups = [(2, 3, 4)]
+            levelgroups = [tuple([level for level in levels])]
     # aggregation based on slices
     else:
         if perslice:
             # slicegroups = [(0,), (1,), (2,), (3,), (4,), (5,), (6,), (7,), (8,)]
             slicegroups = [tuple([slice]) for slice in slices]
-            # vertgroups = [(2,), (2,), (2,), (3,), (3,), (3,), (4,), (4,), (4,)]
-            if fname_vert_level is not None:
-                vertgroups = [tuple([get_vertebral_level_from_slice(im_vert_level, i[0])]) for i in slicegroups]
+            # levelgroups = [(2,), (2,), (2,), (3,), (3,), (3,), (4,), (4,), (4,)]
+            if fname_levels is not None:
+                levelgroups = [tuple([get_vertebral_level_from_slice(im_level, i[0])]) for i in slicegroups]
         else:
             # slicegroups = [(0, 1, 2, 3, 4, 5, 6, 7, 8)]
             slicegroups = [tuple(slices)]
@@ -338,11 +338,11 @@ def aggregate_per_slice_or_level(metric, mask=None, slices=[], levels=[], distan
     # loop across slice group
     for i, slicegroup in enumerate(slicegroups):
         # Skip empty slicegroups. This can occur if, for example, the user requests vertlevels that are not in the
-        # data. e.g. -vert 4:7 but data only has 5+6. In that case, vertgroups = [(4,), (5,), (6,), (7,)] but
+        # data. e.g. -vert 4:7 but data only has 5+6. In that case, levelgroups = [(4,), (5,), (6,), (7,)] but
         # slicegroups = [(), (2,), (1,), ()].
         if not slicegroup:
-            warning_msg_vert = f" (vertebral level {vertgroups[i]})" if vertgroups else ""
-            logging.warning(f"WARNING: No slices present in slicegroup {i}{warning_msg_vert}. "
+            warning_msg = f" (vertebral/spinal level {levelgroups[i]})" if levelgroups else ""
+            logging.warning(f"WARNING: No slices present in slicegroup {i}{warning_msg}. "
                             f"Please check that your requested slices/levels are present in the input data files.")
             continue
 
@@ -363,12 +363,12 @@ def aggregate_per_slice_or_level(metric, mask=None, slices=[], levels=[], distan
             agg_metric[slicegroup]['DistancePMJ'] = None
 
         # add level info
-        if vertgroups is None:
-            agg_metric[slicegroup]['VertLevel'] = None
+        if levelgroups is None:
+            agg_metric[slicegroup][level_column_name] = None
         else:
-            agg_metric[slicegroup]['VertLevel'] = vertgroups[slicegroups.index(slicegroup)]
-            if agg_metric[slicegroup]['VertLevel'][0] is None:
-                agg_metric[slicegroup]['VertLevel'] = None
+            agg_metric[slicegroup][level_column_name] = levelgroups[slicegroups.index(slicegroup)]
+            if agg_metric[slicegroup][level_column_name][0] is None:
+                agg_metric[slicegroup][level_column_name] = None
         # Loop across functions (e.g.: MEAN, STD)
         for (name, func) in group_funcs:
             try:
@@ -446,7 +446,7 @@ def diff_between_list_or_int(l1, l2):
 
 
 def extract_metric(data, labels=None, slices=None, levels=None, perslice=True, perlevel=False,
-                   fname_vert_level=None, method=None, label_struc=None, id_label=None, indiv_labels_ids=None):
+                   fname_levels=None, method=None, label_struc=None, id_label=None, indiv_labels_ids=None):
     """
     Extract metric within a data, using mask and a given method.
 
@@ -456,7 +456,7 @@ def extract_metric(data, labels=None, slices=None, levels=None, perslice=True, p
     :param levels:
     :param perslice:
     :param perlevel:
-    :param fname_vert_level:
+    :param fname_levels:
     :param method:
     :param label_struc: LabelStruc class defined above
     :param id_label: int: ID of label to select
@@ -516,7 +516,7 @@ def extract_metric(data, labels=None, slices=None, levels=None, perslice=True, p
         group_funcs = (('MAX', func_max),)
 
     return aggregate_per_slice_or_level(data, mask=mask, slices=slices, levels=levels, perslice=perslice,
-                                        perlevel=perlevel, fname_vert_level=fname_vert_level, group_funcs=group_funcs,
+                                        perlevel=perlevel, fname_levels=fname_levels, group_funcs=group_funcs,
                                         map_clusters=map_clusters)
 
 
@@ -564,7 +564,7 @@ def merge_dict(dict_in):
     return dict_merged
 
 
-def save_as_csv(agg_metric, fname_out, fname_in=None, append=False):
+def save_as_csv(agg_metric, fname_out, level_column_name="VertLevel", fname_in=None, append=False):
     """
     Write metric structure as csv. If field 'error' exists, it will add a specific column.
 
@@ -574,7 +574,6 @@ def save_as_csv(agg_metric, fname_out, fname_in=None, append=False):
     :param append: Bool: Append results at the end of file (if exists) instead of overwrite.
     :return:
     """
-
     list_item = ['Label', 'Size [vox]']
     for k in (KEYS_DEFAULT + KEYS_QUADRANT + KEYS_SYMMETRY):
         if k != 'length':  # `length` is added as `SUM()` later
@@ -585,7 +584,7 @@ def save_as_csv(agg_metric, fname_out, fname_in=None, append=False):
     if not append or not os.path.isfile(fname_out):
         with open(fname_out, 'w', newline='') as csvfile:
             # spamwriter = csv.writer(csvfile, delimiter=',')
-            header = ['Timestamp', 'SCT Version', 'Filename', 'Slice (I->S)', 'VertLevel', 'DistancePMJ']
+            header = ['Timestamp', 'SCT Version', 'Filename', 'Slice (I->S)', level_column_name, 'DistancePMJ']
             first_metric_group = next(iter(agg_metric.values()), {})
             for item in list_item:
                 for key in first_metric_group.keys():
@@ -604,7 +603,7 @@ def save_as_csv(agg_metric, fname_out, fname_in=None, append=False):
             line.append(__version__)  # SCT Version
             line.append(fname_in)  # file name associated with the results
             line.append(parse_num_list_inv(slicegroup))  # list all slices in slicegroup
-            line.append(parse_num_list_inv(agg_metric[slicegroup]['VertLevel']))  # list vertebral levels
+            line.append(parse_num_list_inv(agg_metric[slicegroup][level_column_name]))  # list vertebral/spinal levels
             if agg_metric[slicegroup]['DistancePMJ'] is not None:
                 line.append(str(agg_metric[slicegroup]['DistancePMJ']))  # distance from PMJ
             else:

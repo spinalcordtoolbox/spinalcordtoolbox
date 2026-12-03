@@ -29,7 +29,9 @@ class Timer:
         """
         Prevent early deletion of Timers from breaking atexit
         """
-        atexit.unregister(self.stop)
+        # Module globals can be set to `None` at interpreter shutdown (see the Python docs for `object.__del__`)
+        if atexit is not None:
+            atexit.unregister(self.stop)
 
     def stop(self):
         time_delta = time.time() - self._t0
@@ -68,7 +70,9 @@ class TimeProfilingManager:
 
     def __del__(self):
         # If the profiler is deleted explicitly, just clean up without reporting anything
-        atexit.unregister(self._finish_profiling)
+        # Module globals can be set to `None` at interpreter shutdown (see the Python docs for `object.__del__`)
+        if atexit is not None:
+            atexit.unregister(self._finish_profiling)
         self._profiler.disable()
 
     def _finish_profiling(self):
@@ -176,8 +180,11 @@ class MemoryTracingManager:
 
     def __del__(self):
         # If the profiler is deleted explicitly, just clean up without reporting anything
-        atexit.unregister(self._finish_tracing)
-        tracemalloc.stop()
+        # Module globals can be set to `None` at interpreter shutdown (see the Python docs for `object.__del__`)
+        if atexit is not None:
+            atexit.unregister(self._finish_tracing)
+        if tracemalloc is not None:
+            tracemalloc.stop()
 
     def snapshot_memory(self, caller) -> Path:
         # Snapshot the current memory state
