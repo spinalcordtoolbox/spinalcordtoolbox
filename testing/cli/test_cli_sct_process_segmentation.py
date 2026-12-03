@@ -204,7 +204,7 @@ def test_sct_process_segmentation_check_discfile_vertfile_spinal_level(tmp_path)
         sct_process_segmentation.main(argv=['-i', sct_test_path('t2', 't2_seg-manual.nii.gz'),
                                             '-vertfile', sct_test_path('t2', 't2_seg-manual_labeled.nii.gz'),
                                             '-discfile', sct_test_path('t2', 'labels.nii.gz'), '-spinal-level-file', sct_test_path('t2', 'labels.nii.gz'), '-o', filename])
-        assert e.value.code == 2
+    assert e.value.code == 2
 
 
 def test_sct_process_segmentation_check_discfile(tmp_path):
