@@ -142,7 +142,9 @@ def segment_non_ivadomed(path_model, model_type, input_filenames, threshold, kee
 
     device = torch.device("cuda" if use_gpu else "cpu")
 
-    # load model from checkpoint
+    # load model from checkpoint (this can take a while, so let the user know what's happening)
+    if inference is not segment_totalspineseg:
+        logger.info(f"Loading model '{os.path.basename(path_model)}'...")
     net = create_net(path_model, device, **extra_network_kwargs)
 
     im_lst, target_lst = [], []
