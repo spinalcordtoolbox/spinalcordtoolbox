@@ -463,7 +463,7 @@ def test_segment_nifti_ivadomed_models(task, fnames_in, extra_args, suffixes, tm
     # Ignore warnings from ivadomed model source code changing
     warnings.filterwarnings("ignore", category=SourceChangeWarning)
     fname_out = str(tmp_path / 'out.nii.gz')
-    sct_deepseg.main([task, '-i', *fnames_in, '-o', fname_out] + extra_args)
+    sct_deepseg.main([task, '-i', *fnames_in, '-o', fname_out, *extra_args])
     # The `-o` argument takes a single filename, even though one (or more!) files might be output.
     # If multiple output files will be produced, `sct_deepseg` will take this singular `-o` and add suffixes to it.
     im_in = Image(fnames_in[0])
