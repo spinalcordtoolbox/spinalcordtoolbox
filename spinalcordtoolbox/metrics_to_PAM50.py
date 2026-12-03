@@ -11,19 +11,19 @@ from spinalcordtoolbox.aggregate_slicewise import Metric
 from spinalcordtoolbox.template import get_slices_from_vertebral_levels, get_vertebral_level_from_slice
 
 
-def interpolate_metrics(metrics, fname_vert_levels_PAM50, fname_vert_levels):
+def interpolate_metrics(metrics, fname_levels_PAM50, fname_levels):
     """
     Interpolates metrics perlevel into the PAM50 anatomical dimensions.
     :param metrics: Dict of class Metric(). Output of spinalcordtoolbox.process_seg.compute_shape.
-    :param fname_vert_levels_PAM50: Path to the PAM50_levels.nii.gz (PAM50 labeled segmentation).
-    :param fname_vert_levels: Path to subject's vertebral labeling file.
+    :param fname_levels_PAM50: Path to the PAM50_levels.nii.gz (PAM50 labeled segmentation).
+    :param fname_levels: Path to subject's vertebral/spinal labeling file.
     :return metrics_PAM50_space: Dict of class Metric() in PAM50 anatomical dimensions.
     """
     # Load PAM50 labeled segmentation
-    im_seg_labeled_PAM50 = Image(fname_vert_levels_PAM50)
+    im_seg_labeled_PAM50 = Image(fname_levels_PAM50)
     im_seg_labeled_PAM50.change_orientation('RPI')
     # Load subject's labeled segmentation
-    im_seg_labeled = Image(fname_vert_levels)
+    im_seg_labeled = Image(fname_levels)
     im_seg_labeled.change_orientation('RPI')
 
     # Get unique integer vertebral levels (but exclude 0, 49, and 50, as these aren't vertebral levels)
