@@ -5,6 +5,7 @@
 # Modifications for SCT:
 #   - Removed training and dataset-splitting helpers that SCT doesn't use.
 #   - Fixed flake8 warnings, without changing behavior.
+#   - Fixed broken link to `nibabel/orientations.py`
 
 from __future__ import annotations
 import collections.abc
@@ -198,7 +199,7 @@ def reorient_image(arr: np.ndarray, slice_axis: int, nib_ref: nib, nib_ref_canon
     # Orient image in RAS according to slice axis
     arr_ras = orient_img_ras(arr, slice_axis)
 
-    # https://gitship.com/neuroscience/nibabel/blob/master/nibabel/orientations.py
+    # https://github.com/nipy/nibabel/blob/master/nibabel/orientations.py
     ref_orientation = nib.orientations.io_orientation(nib_ref.affine)
     ras_orientation = nib.orientations.io_orientation(nib_ref_canonical.affine)
     # Return the orientation that transforms from ras to ref_orientation
