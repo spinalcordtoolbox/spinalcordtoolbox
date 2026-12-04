@@ -146,6 +146,9 @@ def test_sct_dmri_moco_dl(tmp_path, tmp_path_qc, dmri_mean_seg, ref):
     shift, _, _ = phase_cross_correlation(warped[:, :, z], moco_vol0[:, :, z], normalization=None, upsample_factor=10)
     print("shift:", shift)
     assert np.max(np.abs(shift)) < 1.0
+    # The check above also passes if nothing was corrected (all-zero params), so make sure something moved
+    params = [Image(str(tmp_path / f"moco_params_{axis}.nii.gz")).data for axis in ("x", "y")]
+    assert any(np.any(p != 0) for p in params)
 
 
 @pytest.fixture
