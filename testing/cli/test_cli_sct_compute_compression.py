@@ -48,6 +48,9 @@ def dummy_3d_lesion_label():
 
 @pytest.fixture(scope="session")
 def dummy_3d_vert_label():
+    # FIXME: These levels are not realistic: they increase from inferior to superior (in real data, they decrease),
+    #        and level 4 is overwritten by level 5. This fixture and `dummy_3d_disc_label` (which mirrors it) should
+    #        both be updated to use realistic numbering, along with the expected values in the tests that use them.
     data = np.zeros([32, 32, 81], dtype=np.uint8)
     data[15, 15, 0:10] = 2.0
     data[15, 15, 10:25] = 3.0
@@ -57,6 +60,26 @@ def dummy_3d_vert_label():
     data[15, 15, 70:81] = 7.0
     nii = nibabel.nifti1.Nifti1Image(data, np.eye(4))
     filename = tempfile.NamedTemporaryFile(prefix='vert', suffix='.nii.gz', delete=False).name
+    nibabel.save(nii, filename)
+    return filename
+
+
+@pytest.fixture(scope="session")
+def dummy_3d_disc_label():
+    """
+    Single-voxel disc labels that reproduce the level boundaries of `dummy_3d_vert_label` (so that `-discfile` and
+    `-vertfile` give the same results). Each label is placed at the top slice of the level region with the same value.
+    """
+    # FIXME: Like `dummy_3d_vert_label`, these labels are not realistic (in real data, disc values decrease from
+    #        inferior to superior). Update both fixtures to use realistic numbering.
+    data = np.zeros([32, 32, 81], dtype=np.uint8)
+    data[15, 15, 9] = 2     # Slices 0-9 are labeled as level 2
+    data[15, 15, 24] = 3    # Slices 10-24 are labeled as level 3
+    data[15, 15, 49] = 5    # Slices 25-49 are labeled as level 5
+    data[15, 15, 69] = 6    # Slices 50-69 are labeled as level 6
+    data[15, 15, 80] = 7    # Slices 70-80 are labeled as level 7
+    nii = nibabel.nifti1.Nifti1Image(data, np.eye(4))
+    filename = tempfile.NamedTemporaryFile(prefix='disc', suffix='.nii.gz', delete=False).name
     nibabel.save(nii, filename)
     return filename
 
@@ -269,3 +292,45 @@ def test_sct_compute_compression_lesion_vertfile(tmp_path, dummy_3d_mask_nib, du
         # Ensure that there isn't a duplicate appended row from running sct_compute_compression twice
         with pytest.raises(StopIteration):
             next(reader)
+
+
+def test_sct_compute_compression_check_both_vertfile_discfile(tmp_path, dummy_3d_mask_nib, dummy_3d_compression_label,
+                                                              dummy_3d_vert_label, dummy_3d_disc_label):
+    """ Run sct_compute_compression with both -vertfile and -discfile"""
+    filename = str(tmp_path / 'tmp_file_out.csv')
+    with pytest.raises(SystemExit) as e:
+        sct_compute_compression.main(argv=['-i', dummy_3d_mask_nib, '-l', dummy_3d_compression_label,
+                                           '-vertfile', dummy_3d_vert_label, '-discfile', dummy_3d_disc_label,
+                                           '-o', filename])
+    assert e.value.code == 2
+
+
+def test_sct_compute_compression_discfile_no_normalization(tmp_path, dummy_3d_mask_nib, dummy_3d_compression_label, dummy_3d_disc_label):
+    """ Run sct_compute_compression with -discfile instead of -vertfile, without normalization"""
+    filename = str(tmp_path / 'tmp_file_out.csv')
+    sct_compute_compression.main(argv=['-i', dummy_3d_mask_nib, '-l', dummy_3d_compression_label, '-discfile', dummy_3d_disc_label,
+                                       '-normalize-hc',  '0', '-o', filename])
+    with open(filename, "r") as csvfile:
+        reader = csv.DictReader(csvfile, delimiter=',')
+        row = next(reader)
+        assert float(row['Slice (I->S)']) == 48
+        assert float(row['compression_level']) == 5.0
+        # Same inputs and level boundaries as `test_sct_compute_compression_no_normalization`, so same values
+        assert float(row['diameter_AP_ratio']) == pytest.approx(23.07, abs=0.01)
+        assert row['diameter_AP_ratio_PAM50'] == 'n/a'
+        assert row['diameter_AP_ratio_PAM50_normalized'] == 'n/a'
+
+
+def test_sct_compute_compression_discfile_normalize_hc(tmp_path, dummy_3d_mask_nib, dummy_3d_compression_label, dummy_3d_disc_label):
+    """ Run sct_compute_compression with -discfile and -normalize-hc (both sct_process_segmentation calls get -discfile)"""
+    filename = str(tmp_path / 'tmp_file_out.csv')
+    sct_compute_compression.main(argv=['-i', dummy_3d_mask_nib, '-l', dummy_3d_compression_label, '-discfile', dummy_3d_disc_label,
+                                       '-normalize-hc',  '1', '-o', filename])
+    with open(filename, "r") as csvfile:
+        reader = csv.DictReader(csvfile, delimiter=',')
+        row = next(reader)
+        assert float(row['compression_level']) == 5.0
+        assert float(row['diameter_AP_ratio']) == pytest.approx(23.07, abs=0.01)
+        # The disc fixture reproduces the `-vertfile` level boundaries, so same values as `test_sct_compute_compression`
+        assert float(row['diameter_AP_ratio_PAM50']) == pytest.approx(14.33, abs=0.01)
+        assert float(row['diameter_AP_ratio_PAM50_normalized']) == pytest.approx(18.52, abs=0.01)

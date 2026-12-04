@@ -35,13 +35,13 @@ setup(
         'Operating System :: MacOS',
         'Programming Language :: Python',
         'Programming Language :: Python :: 3',
-        'Programming Language :: Python :: 3.10',
+        'Programming Language :: Python :: 3.11',
     ],
     keywords='Magnetic Resonance Imaging MRI spinal cord analysis template',
     packages=find_packages(exclude=['.git', 'data', 'dev', 'dev.*',
                                     'install', 'testing']),
     include_package_data=True,
-    python_requires="==3.10.*",
+    python_requires="==3.11.*",
     extras_require={
         'docs': [
             'sphinxcontrib-programoutput',
@@ -49,6 +49,9 @@ setup(
             'sphinx-copybutton',
             'furo==2023.09.10',
             'recommonmark',
+            # commonmark 0.9.2 no longer clears `string_content` after parsing, which breaks
+            # `sphinx_argparse`'s `:markdownhelp:` option (doubled, letter-spaced help text). See #5386.
+            'commonmark==0.9.1',
             'sphinx',
             'sphinx_argparse',
             'sphinx-substitution-extensions',
