@@ -49,6 +49,9 @@ setup(
             'sphinx-copybutton',
             'furo==2023.09.10',
             'recommonmark',
+            # commonmark 0.9.2 no longer clears `string_content` after parsing, which breaks
+            # `sphinx_argparse`'s `:markdownhelp:` option (doubled, letter-spaced help text). See #5386.
+            'commonmark==0.9.1',
             'sphinx',
             'sphinx_argparse',
             'sphinx-substitution-extensions',
