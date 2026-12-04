@@ -119,7 +119,10 @@ def run_sc_crop(vol_rpi, affine_rpi, device):
     try:
         bbox = sc_crop.detect(nii, device=str(device), **SC_CROP_PAD)
     except RuntimeError as e:
-        raise RuntimeError(f"[moco-dl] sc_crop could not locate the spinal cord in the first volume: {e}") from e
+        raise RuntimeError(f"[moco-dl] sc_crop could not locate the spinal cord in the first volume: {e}\n"
+                           "To work around this, provide a mask around the spinal cord with -m (e.g. a cylinder "
+                           "created with sct_create_mask): the image is then cropped to the mask, and sc_crop is "
+                           "not used.") from e
     return tuple(int(bbox[k]) for k in ("xmin", "xmax", "ymin", "ymax", "zmin", "zmax"))
 
 

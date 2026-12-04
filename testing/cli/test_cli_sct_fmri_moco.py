@@ -87,6 +87,16 @@ def test_sct_fmri_moco_dl_with_mask(tmp_path, fmri_mask, monkeypatch):
 
 
 @pytest.mark.sct_testing
+def test_sct_fmri_moco_dl_sc_crop_fails(tmp_path, monkeypatch):
+    """If sc_crop fails (and no '-m' is given), the error points the user at '-m'."""
+    def detect_fails(*args, **kwargs):
+        raise RuntimeError("No spinal cord detected: the image could not be cropped.")
+    monkeypatch.setattr("spinalcordtoolbox.deepseg.crop.detect", detect_fails)
+    with pytest.raises(RuntimeError, match="provide a mask around the spinal cord with -m"):
+        sct_fmri_moco.main(argv=['-i', sct_test_path('fmri', 'fmri.nii.gz'), '-ofolder', str(tmp_path), '-dl'])
+
+
+@pytest.mark.sct_testing
 @pytest.mark.parametrize("ref", [True, False])
 def test_sct_fmri_moco_dl(tmp_path_qc, fmri_mean, tmp_path, fmri_mean_seg, ref):
     """Run the CLI script with '-dl' algorithm (cord located with sc_crop) and optionally '-ref'."""
