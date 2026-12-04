@@ -10,7 +10,7 @@
  - **sct_deepseg**: Add `-soft-seg` option to the `spinalcord` task. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5311)
  - **sct_deepseg**: Add new `brachial_plexus` task for brachial plexus (BP) and dorsal root ganglia (DRG) labeling (with coronal mosaic QC report). [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5327)
  - **sct_extract_metric**: Add `-normalize-PAM50` argument to interpolate per-slice metrics to PAM50 space. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5236)
- - **sct_process_segmentation**: Add `-spinal-level` option to use PAM50 spinal levels instead of vertebral levels. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5205)
+ - **sct_process_segmentation**: Add `-spinal` option to use PAM50 spinal levels instead of vertebral levels. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5205)
  - **sct_process_segmentation**: Generate PAM50-normalized CSA reports using spine-generic data. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5246)
  - **sct_qc**: Add `-qc-contrast` option to override QC report contrast label. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5244)
  - **sct_qc**: Add `sct_deepseg` to the `-p` choices. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5319)
@@ -42,7 +42,7 @@
  - **sct_register_multimodal, sct_register_to_template**: Pin `voxelmorph<0.3` to avoid unstable API changes from upstream. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5271)
  - Build containers from Docker recipe. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5200)
  - Upgrade conda and pip versions to avoid eMudhra / emSign certificates. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5341)
- - Upgrade SCT to Python 3.11 by vendoring `voxelmorph==0.2` and `ivadomed`. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5348)
+ - Upgrade SCT to Python 3.11 by vendoring `voxelmorph==0.2` and `ivadomed==2.9.10`. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5348)
 
 **DOCUMENTATION**
  - **sct_analyze_lesion, sct_process_segmentation**: Fix typos in argparse help. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5232)
