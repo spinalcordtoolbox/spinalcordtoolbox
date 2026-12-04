@@ -141,10 +141,13 @@ def get_parser():
     optional.add_argument(
         '-dl',
         action='store_true',
-        help="Use deep learning–based motion correction (DenseNet).\n"
-             "  - Requires the `-m` argument (binary spinal cord mask). "
-             "The binary mask (3D) defines the spinal cord region used by the model to estimate motion within the mask. "
-             "It should be large enough to cover the full extent of the spinal cord in the image.\n"
+        help="Use deep learning–based motion correction (two-stage network, slice-wise in-plane translations).\n"
+             "  - The spinal cord is located automatically with sc_crop on the first volume; slices outside the "
+             "detected region are left uncorrected.\n"
+             "  - If `-m` is provided, the image is cropped to the bounding box of the mask instead, and sc_crop is "
+             "not used. This is useful if sc_crop fails to find the spinal cord. Example: a cylinder around the "
+             "spinal cord created with `sct_create_mask`.\n"
+             "  - Cannot be combined with `-g`, `-x`, `-param` or `-bvalmin`.\n"
              "DISCLAIMER: This preliminary method has not been thoroughly validated therefore we cannot guarantee it will work well on your data. "
              "We suggest you compare the performance with/without the -dl method, and pick the best for your data."
     )

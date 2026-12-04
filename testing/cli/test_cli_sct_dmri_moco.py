@@ -79,12 +79,24 @@ def test_sct_dmri_moco_with_mask_check_params(tmp_path, dmri_mask, tmp_path_qc, 
 
 
 @pytest.mark.sct_testing
+def test_sct_dmri_moco_dl_with_mask(tmp_path, dmri_mask, monkeypatch):
+    """With '-m', '-dl' crops to the bounding box of the mask instead of using sc_crop.
+    sc_crop is made to fail, to check that it is not used (i.e. that '-m' works around a failed sc_crop)."""
+    def detect_fails(*args, **kwargs):
+        raise RuntimeError("No spinal cord detected: the image could not be cropped.")
+    monkeypatch.setattr("spinalcordtoolbox.deepseg.crop.detect", detect_fails)
+    sct_dmri_moco.main(argv=['-i', sct_test_path('dmri', 'dmri.nii.gz'), '-bvec', sct_test_path('dmri', 'bvecs.txt'),
+                             '-m', dmri_mask, '-ofolder', str(tmp_path), '-dl'])
+    assert (tmp_path / "dmri_mocoDL.nii.gz").exists()
+
+
+@pytest.mark.sct_testing
 @pytest.mark.parametrize("ref", [True, False])
-def test_sct_dmri_moco_dl(tmp_path, dmri_mask, tmp_path_qc, dmri_mean_seg, ref):
-    """Run the CLI script with '-m' and optionally '-ref' option and using '-dl' algorithm."""
+def test_sct_dmri_moco_dl(tmp_path, tmp_path_qc, dmri_mean_seg, ref):
+    """Run the CLI script with '-dl' algorithm (cord located with sc_crop) and optionally '-ref'."""
     fname_data = sct_test_path('dmri', 'dmri.nii.gz')
     argv = ['-i', fname_data, '-bvec', sct_test_path('dmri', 'bvecs.txt'),
-            '-m', dmri_mask, '-ofolder', str(tmp_path), '-dl',
+            '-ofolder', str(tmp_path), '-dl',
             '-qc', tmp_path_qc, '-qc-seg', dmri_mean_seg]
     if ref:
         argv.extend(['-ref', sct_test_path('dmri', 'dwi_mean.nii.gz')])
@@ -134,6 +146,9 @@ def test_sct_dmri_moco_dl(tmp_path, dmri_mask, tmp_path_qc, dmri_mean_seg, ref):
     shift, _, _ = phase_cross_correlation(warped[:, :, z], moco_vol0[:, :, z], normalization=None, upsample_factor=10)
     print("shift:", shift)
     assert np.max(np.abs(shift)) < 1.0
+    # The check above also passes if nothing was corrected (all-zero params), so make sure something moved
+    params = [Image(str(tmp_path / f"moco_params_{axis}.nii.gz")).data for axis in ("x", "y")]
+    assert any(np.any(p != 0) for p in params)
 
 
 @pytest.fixture
