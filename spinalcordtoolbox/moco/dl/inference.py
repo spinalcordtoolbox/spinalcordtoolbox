@@ -60,6 +60,10 @@ MIN_VOLUMES = 2
 
 # sc_crop margins (mm) around the detected cord: the sc_crop defaults used to crop the training data,
 # pinned here so that a change of sc_crop's defaults does not change what the models see.
+# Source: moco-dl crops its training data by calling `sc_crop -i <in> -o <out>` without margins, i.e. with the
+# built-in defaults of the sc_crop v0.x package (unchanged from v0.5.0 to v0.12.1, and in SCT's former vendored copy):
+#   - https://github.com/ivadomed/moco-dl/blob/30f50aa32d1b97d82bdbd10982c186771e6aa324/fmri/crop_split_dataset.py#L94
+#   - https://github.com/ivadomed/sc-crop/blob/3abd52b0bb1f614564b4d97fb25e60465af64865/sc_crop/crop.py#L79-L83
 SC_CROP_PAD = dict(pad_superior=40.0, pad_inferior=100.0, pad_left=15.0, pad_right=15.0,
                    pad_anterior=15.0, pad_posterior=22.0)
 
