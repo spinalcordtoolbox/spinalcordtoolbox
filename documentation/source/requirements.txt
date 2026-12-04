@@ -1,5 +1,6 @@
 sphinxcontrib.programoutput
 recommonmark
+commonmark==0.9.1
 sphinx_rtd_theme
 sphinx-copybutton
 furo==2023.09.10
