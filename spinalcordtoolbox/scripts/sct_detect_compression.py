@@ -176,7 +176,7 @@ def compute_shape_metrics(fname_seg, fname_disc, angle_correction, verbose):
         # Note: we have to calculate metrics across all slices (perslice) to be able to compute orientation
         metrics_agg[key] = aggregate_per_slice_or_level(metrics[key],
                                                         perslice=True,
-                                                        perlevel=False, fname_vert_level=fname_disc,
+                                                        perlevel=False, fname_levels=fname_disc,
                                                         group_funcs=group_funcs
                                                         )
     metrics_agg_merged = merge_dict(metrics_agg)
