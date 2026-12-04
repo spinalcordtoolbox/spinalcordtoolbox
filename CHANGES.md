@@ -5,7 +5,7 @@
 
 **FEATURE**
  - **sct_compute_ascor, sct_deepseg**: Replace `sc_canal_t2` with new contrast-agnostic `canal` segmentation model. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5228)
- - **sct_compute_compression**: Add missing `-discfile` argument. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5375)
+ - **sct_compute_compression**: Add missing `-discfile` argument to allow disc labels to be used for compression analysis. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5375)
  - **sct_deepseg**: Crop around the spinal cord before running the `spinalcord` and `lesion_ms` models (adds `-box-*` overrides and a crop box QC report). [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5260)
  - **sct_deepseg**: Add `-soft-seg` option to the `spinalcord` task. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5311)
  - **sct_deepseg**: Add new `brachial_plexus` task for brachial plexus (BP) and dorsal root ganglia (DRG) labeling (with coronal mosaic QC report). [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5327)
@@ -19,7 +19,7 @@
  - **sct_analyze_lesion**: Rename `-nli-slice` to `-slice` (old name kept as a hidden alias). [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5357)
  - **sct_deepseg**: Update `lesion_ms` model to the newer version trained on cropped images. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5257)
  - **sct_deepseg**: Replace the `sc-crop` package with built-in cropping code and a retrained YOLO model. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5358)
- - **sct_dmri_moco, sct_fmri_moco**: Replace `-dl` moco model with a two-stage model that uses `sc_crop` instead of `-m`. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5362)
+ - **sct_dmri_moco, sct_fmri_moco**: Replace `-dl` moco model with a two-stage model that uses `sc_crop` (with `-m` as a fallback). [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5362)
  - **sct_download_data**: Update `manual-correction` download URL to release `r20261119`. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5365)
  - Replace `batch_processing.sh` with `batch_single_subject.sh`. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5185)
  - Upgrade report-ui to v0.2.1. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5377)
@@ -52,6 +52,7 @@
  - Standardize on `doi.org` URLs in docs (and only check if the redirect is valid). [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5322)
  - Add citation for TotalSpineSeg. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5361)
  - Document slow first runs on Apple silicon caused by Rosetta. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5381)
+ - Fix misformatted doc text by pinning `commonmark==0.9.1`. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5387)
 
 **REFACTORING**
  - Tidy some string literals in several places. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5264)
