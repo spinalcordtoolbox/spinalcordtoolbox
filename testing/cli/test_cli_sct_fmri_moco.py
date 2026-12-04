@@ -75,11 +75,33 @@ def test_sct_fmri_moco_invalid_group_values(tmp_path, tmp_path_qc, fmri_mean_seg
 
 
 @pytest.mark.sct_testing
+def test_sct_fmri_moco_dl_with_mask(tmp_path, fmri_mask, monkeypatch):
+    """With '-m', '-dl' crops to the bounding box of the mask instead of using sc_crop.
+    sc_crop is made to fail, to check that it is not used (i.e. that '-m' works around a failed sc_crop)."""
+    def detect_fails(*args, **kwargs):
+        raise RuntimeError("No spinal cord detected: the image could not be cropped.")
+    monkeypatch.setattr("spinalcordtoolbox.deepseg.crop.detect", detect_fails)
+    sct_fmri_moco.main(argv=['-i', sct_test_path('fmri', 'fmri.nii.gz'), '-m', fmri_mask,
+                             '-ofolder', str(tmp_path), '-dl'])
+    assert (tmp_path / "fmri_mocoDL.nii.gz").exists()
+
+
+@pytest.mark.sct_testing
+def test_sct_fmri_moco_dl_sc_crop_fails(tmp_path, monkeypatch):
+    """If sc_crop fails (and no '-m' is given), the error points the user at '-m'."""
+    def detect_fails(*args, **kwargs):
+        raise RuntimeError("No spinal cord detected: the image could not be cropped.")
+    monkeypatch.setattr("spinalcordtoolbox.deepseg.crop.detect", detect_fails)
+    with pytest.raises(RuntimeError, match="provide a mask around the spinal cord with -m"):
+        sct_fmri_moco.main(argv=['-i', sct_test_path('fmri', 'fmri.nii.gz'), '-ofolder', str(tmp_path), '-dl'])
+
+
+@pytest.mark.sct_testing
 @pytest.mark.parametrize("ref", [True, False])
-def test_sct_fmri_moco_dl(tmp_path_qc, fmri_mean, fmri_mask, tmp_path, fmri_mean_seg, ref):
-    """Run the CLI script with '-m' and optionally '-ref' using '-dl' algorithm."""
+def test_sct_fmri_moco_dl(tmp_path_qc, fmri_mean, tmp_path, fmri_mean_seg, ref):
+    """Run the CLI script with '-dl' algorithm (cord located with sc_crop) and optionally '-ref'."""
     fname_data = sct_test_path('fmri', 'fmri.nii.gz')
-    argv = ['-i', fname_data, '-m', fmri_mask,
+    argv = ['-i', fname_data,
             '-ofolder', str(tmp_path), '-dl',
             '-qc', tmp_path_qc, '-qc-seg', fmri_mean_seg]
     if ref:
@@ -130,3 +152,6 @@ def test_sct_fmri_moco_dl(tmp_path_qc, fmri_mean, fmri_mask, tmp_path, fmri_mean
     shift, _, _ = phase_cross_correlation(warped[:, :, z], moco_vol0[:, :, z], normalization=None, upsample_factor=10)
     print("shift:", shift)
     assert np.max(np.abs(shift)) < 1.0
+    # The check above also passes if nothing was corrected (all-zero params), so make sure something moved
+    params = [Image(str(tmp_path / f"moco_params_{axis}.nii.gz")).data for axis in ("x", "y")]
+    assert any(np.any(p != 0) for p in params)
