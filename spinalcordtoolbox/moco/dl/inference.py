@@ -8,7 +8,8 @@
 # Two-stage, slice-wise, translation-only motion correction, ported from
 # https://github.com/ivadomed/moco-dl (fmri/infer.py, dmri/infer_adaptive.py):
 #   1. Reorient to RPI and crop around the spinal cord with sc_crop on the first volume (default margins),
-#      as for the training data. Slices outside the box are left uncorrected.
+#      as for the training data, or to the bounding box of the user's mask (-m). Slices outside the box are left
+#      uncorrected.
 #   2. Stage 1: model 1 against the reference (temporal mean, or -ref), with a non-regression check.
 #   3. Stage 2: model 2, iterated with early stopping and the same non-regression check.
 #   4. The composed translation is applied once to each slice of the uncropped image.
@@ -32,15 +33,14 @@ sc_crop = LazyLoader("sc_crop", globals(), "spinalcordtoolbox.deepseg.crop")
 def check_dl_args(argv):
     # check if the raw user arguments contain any forbidden args
     forbidden = []
-    for forbidden_arg in ["-m", "-g", "-param", "-x", "-bvalmin"]:
+    for forbidden_arg in ["-g", "-x", "-param", "-bvalmin"]:
         if any(arg == forbidden_arg for arg in argv):
             forbidden.append(forbidden_arg)
 
     if forbidden:
         raise ValueError(
             f"The following options cannot be used together with -dl (DL-based motion correction): {', '.join(forbidden)}\n"
-            "DL module does not support masks (-m, the spinal cord is located automatically with sc_crop), "
-            "b-value threshold (-bvalmin), grouping (-g), final interpolation (-x), "
+            "DL module does not support b-value threshold (-bvalmin), grouping (-g), final interpolation (-x), "
             "or advanced ANTs parameters (-param)."
         )
 
@@ -121,6 +121,17 @@ def run_sc_crop(vol_rpi, affine_rpi, device):
     except RuntimeError as e:
         raise RuntimeError(f"[moco-dl] sc_crop could not locate the spinal cord in the first volume: {e}") from e
     return tuple(int(bbox[k]) for k in ("xmin", "xmax", "ymin", "ymax", "zmin", "zmax"))
+
+
+def bbox_from_mask(mask_rpi):
+    """
+    Inclusive voxel box (xmin, xmax, ymin, ymax, zmin, zmax) of a mask (RPI array), used instead of sc_crop.
+    Like -m for the non-DL moco, a softmask is binarized at 0.5.
+    """
+    idx = np.nonzero(mask_rpi >= 0.5)
+    if idx[0].size == 0:
+        raise ValueError("[moco-dl] The mask (-m) is empty (no voxel >= 0.5), so it cannot be used to crop the image.")
+    return tuple(int(v) for i in idx for v in (i.min(), i.max()))
 
 
 # --------------------------------------------------------------------------
@@ -240,7 +251,8 @@ def moco_dl(fname_data, fname_mask='', fname_ref='', path_out='', mode="fmri", f
         Deep-learning motion correction (two-stage RigidRegistrationNet) for dMRI/fMRI.
 
         The signature is unchanged so that sct_fmri_moco / sct_dmri_moco keep working.
-        fname_mask is not used: -m is rejected by check_dl_args(), the cord is located with sc_crop.
+        fname_mask: optional mask (-m). If given, the image is cropped to the bounding box of the mask instead of
+        locating the cord with sc_crop.
 
         ckpt1_path / ckpt2_path: optional checkpoint files, overriding the installed models
         ($SCT_DIR/data/moco-dl_models_{mode}/model1.pt and model2.pt). Used by the development entry point.
@@ -271,6 +283,7 @@ def moco_dl(fname_data, fname_mask='', fname_ref='', path_out='', mode="fmri", f
         Output folder:         {path_out_abs}
         Mode:                  {mode}
         Reference image:       {fname_ref if fname_ref != '' else 'temporal mean of the input (recomputed in stage 2)'}
+        Mask:                  {fname_mask if fname_mask else 'none (spinal cord located with sc_crop)'}
         Model 1:               {ckpt1_path}
         Model 2:               {ckpt2_path}
         bvecs (dmri only):     {fname_bvecs}
@@ -317,10 +330,21 @@ def moco_dl(fname_data, fname_mask='', fname_ref='', path_out='', mode="fmri", f
         if ref_rpi.shape != (X, Y, Z):
             raise ValueError(f"[moco-dl] Reference shape {ref_rpi.shape} does not match the input spatial shape {(X, Y, Z)}.")
 
+    mask_rpi = None
+    if fname_mask:
+        im_mask_rpi = Image(fname_mask)
+        if im_mask_rpi.orientation != "RPI":
+            im_mask_rpi.change_orientation("RPI")
+        mask_rpi = np.asarray(im_mask_rpi.data)
+        mask_rpi = mask_rpi[..., 0] if mask_rpi.ndim == 4 else mask_rpi
+        if mask_rpi.shape != (X, Y, Z):
+            raise ValueError(f"[moco-dl] Mask shape {mask_rpi.shape} does not match the input spatial shape {(X, Y, Z)}.")
+
     path_tmp = tmp_create(basename="moco-dl")
     try:
         fname_moco = _run(path_tmp, path_out_abs, fname_data, mode, fname_bvals, fname_bvecs, ckpt1_path, ckpt2_path,
-                          device, start_time, im_data_native, im_data_rpi, affine_rpi, data, ref_rpi, orig_orient)
+                          device, start_time, im_data_native, im_data_rpi, affine_rpi, data, ref_rpi, mask_rpi,
+                          orig_orient)
     finally:
         printv('\nDelete temporary files...')
         rmtree(path_tmp)
@@ -330,19 +354,23 @@ def moco_dl(fname_data, fname_mask='', fname_ref='', path_out='', mode="fmri", f
 
 
 def _run(path_tmp, path_out_abs, fname_data, mode, fname_bvals, fname_bvecs, ckpt1_path, ckpt2_path,
-         device, start_time, im_data_native, im_data_rpi, affine_rpi, data, ref_rpi, orig_orient):
+         device, start_time, im_data_native, im_data_rpi, affine_rpi, data, ref_rpi, mask_rpi, orig_orient):
     """Crop, two-stage inference, final warp and outputs (everything that uses the tmp folder)."""
     X, Y, Z, T = data.shape
 
-    # Crop around the spinal cord with sc_crop, on the first volume (box is inclusive)
-    printv("\n[moco-dl] Locating the spinal cord with sc_crop (first volume)...")
-    x0, x1, y0, y1, z0, z1 = run_sc_crop(data[..., 0], affine_rpi, device)
+    # Crop around the user's mask if given, else around the spinal cord with sc_crop on the first volume (box is inclusive)
+    if mask_rpi is not None:
+        printv("\n[moco-dl] Cropping to the bounding box of the mask (-m), sc_crop is not used...")
+        x0, x1, y0, y1, z0, z1 = bbox_from_mask(mask_rpi)
+    else:
+        printv("\n[moco-dl] Locating the spinal cord with sc_crop (first volume)...")
+        x0, x1, y0, y1, z0, z1 = run_sc_crop(data[..., 0], affine_rpi, device)
     x1, y1, z1 = x1 + 1, y1 + 1, z1 + 1
     Zc = z1 - z0
-    printv(f"[moco-dl] sc_crop box (RPI voxels): x=[{x0}, {x1}), y=[{y0}, {y1}), z=[{z0}, {z1}) "
+    printv(f"[moco-dl] Crop box (RPI voxels): x=[{x0}, {x1}), y=[{y0}, {y1}), z=[{z0}, {z1}) "
            f"-> {x1 - x0}x{y1 - y0}x{Zc} (network input {TARGET_SHAPE[0]}x{TARGET_SHAPE[1]})")
     if Zc < Z:
-        printv(f"[moco-dl] {Z - Zc}/{Z} slices are outside the detected cord region and are left uncorrected.",
+        printv(f"[moco-dl] {Z - Zc}/{Z} slices are outside the crop box and are left uncorrected.",
                type='warning')
     cropped = data[x0:x1, y0:y1, z0:z1]
 
@@ -384,7 +412,7 @@ def _run(path_tmp, path_out_abs, fname_data, mode, fname_bvals, fname_bvecs, ckp
     # The models only predict translations: theta = [[1, 0, tx], [0, 1, ty]] in normalized coordinates of the
     # TARGET_SHAPE canvas (H = x, W = y). As voxel shifts they do not depend on the canvas, so they apply directly
     # to the uncropped slices (this replaces transfer_theta_to_raw). Convention: out(x, y) = in(x + shift_x, y + shift_y).
-    # Slices outside the sc_crop box keep a zero shift.
+    # Slices outside the crop box keep a zero shift.
     shift_x = np.zeros((T, Z), dtype=np.float32)  # voxels along RPI x
     shift_y = np.zeros((T, Z), dtype=np.float32)  # voxels along RPI y
     shift_x[:, z0:z1] = theta_total_all[..., 1, 2] * (th / 2.0)

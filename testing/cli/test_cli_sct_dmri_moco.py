@@ -79,13 +79,15 @@ def test_sct_dmri_moco_with_mask_check_params(tmp_path, dmri_mask, tmp_path_qc, 
 
 
 @pytest.mark.sct_testing
-def test_sct_dmri_moco_dl_rejects_mask(tmp_path):
-    """'-m' cannot be used with '-dl' (the spinal cord is located with sc_crop).
-    Any existing file works as '-m': it is rejected before being read."""
-    with pytest.raises(SystemExit) as e:
-        sct_dmri_moco.main(argv=['-i', sct_test_path('dmri', 'dmri.nii.gz'), '-bvec', sct_test_path('dmri', 'bvecs.txt'),
-                                 '-m', sct_test_path('dmri', 'dmri.nii.gz'), '-ofolder', str(tmp_path), '-dl'])
-    assert e.value.code == 2
+def test_sct_dmri_moco_dl_with_mask(tmp_path, dmri_mask, monkeypatch):
+    """With '-m', '-dl' crops to the bounding box of the mask instead of using sc_crop.
+    sc_crop is made to fail, to check that it is not used (i.e. that '-m' works around a failed sc_crop)."""
+    def detect_fails(*args, **kwargs):
+        raise RuntimeError("No spinal cord detected: the image could not be cropped.")
+    monkeypatch.setattr("spinalcordtoolbox.deepseg.crop.detect", detect_fails)
+    sct_dmri_moco.main(argv=['-i', sct_test_path('dmri', 'dmri.nii.gz'), '-bvec', sct_test_path('dmri', 'bvecs.txt'),
+                             '-m', dmri_mask, '-ofolder', str(tmp_path), '-dl'])
+    assert (tmp_path / "dmri_mocoDL.nii.gz").exists()
 
 
 @pytest.mark.sct_testing
