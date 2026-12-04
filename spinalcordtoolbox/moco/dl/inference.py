@@ -47,7 +47,7 @@ def check_dl_args(argv):
 
 # --------------------------------------------------------------------------
 # Config -- MUST match the architecture/preprocessing used to train the models
-# (ported from moco-dl infer_fmri.py)
+# (ported from moco-dl fmri/infer.py)
 # --------------------------------------------------------------------------
 TARGET_SHAPE = (64, 64)
 BATCH = 4096    # pairs per forward pass / warp call (memory bound only; results do not depend on it)
@@ -200,7 +200,7 @@ def refine_stage2(model2, moving_ms, theta_cum, fixed1, device, reference2="reco
 
     moving_ms: (T, Zc, H, W); theta_cum: (T, Zc, 2, 3); fixed1: (Zc, H, W).
     reference2: "recompute" (temporal mean of the corrected series at each iteration, as the
-    code of infer_fmri.py does) or "same" (keep fixed1).
+    code of moco-dl fmri/infer.py does) or "same" (keep fixed1).
     """
     if reference2 not in ("recompute", "same"):
         raise ValueError(f"Unknown reference2 strategy: {reference2!r}")
@@ -390,7 +390,7 @@ def _run(path_tmp, path_out_abs, fname_data, mode, fname_bvals, fname_bvecs, ckp
     printv(f"\n[moco-dl] Loading checkpoints: {ckpt1_path}, {ckpt2_path}")
     model1 = moco_dl_model.RigidRegistrationNet()
     model2 = moco_dl_model.RigidRegistrationNet()
-    # The training scripts save plain state dicts (infer_fmri.py: model.load_state_dict(torch.load(...)))
+    # The training scripts save plain state dicts (moco-dl fmri/infer.py: model.load_state_dict(torch.load(...)))
     model1.load_state_dict(torch.load(ckpt1_path, map_location=device, weights_only=True))
     model2.load_state_dict(torch.load(ckpt2_path, map_location=device, weights_only=True))
     model1 = model1.to(device).eval()
