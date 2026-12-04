@@ -1,5 +1,72 @@
 # Changelog
 
+## 7.4 (2026-12-04)
+[View detailed changelog](https://github.com/spinalcordtoolbox/spinalcordtoolbox/compare/7.3...7.4)
+
+**FEATURE**
+ - **sct_compute_ascor, sct_deepseg**: Replace `sc_canal_t2` with new contrast-agnostic `canal` segmentation model. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5228)
+ - **sct_deepseg**: Crop around the spinal cord before running the `spinalcord` and `lesion_ms` models (adds `-box-*` overrides and a crop box QC report). [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5260)
+ - **sct_deepseg**: Add `-soft-seg` option to the `spinalcord` task. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5311)
+ - **sct_deepseg**: Add new `brachial_plexus` task for brachial plexus (BP) and dorsal root ganglia (DRG) labeling (with coronal mosaic QC report). [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5327)
+ - **sct_extract_metric**: Add `-normalize-PAM50` argument to interpolate per-slice metrics to PAM50 space. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5236)
+ - **sct_process_segmentation**: Add `-spinal-level` option to use PAM50 spinal levels instead of vertebral levels. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5205)
+ - **sct_process_segmentation**: Generate PAM50-normalized CSA reports using spine-generic data. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5246)
+ - **sct_qc**: Add `-qc-contrast` option to override QC report contrast label. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5244)
+ - **sct_qc**: Add `sct_deepseg` to the `-p` choices. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5319)
+
+**ENHANCEMENT**
+ - **sct_analyze_lesion**: Rename `-nli-slice` to `-slice` (old name kept as a hidden alias). [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5357)
+ - **sct_deepseg**: Update `lesion_ms` model to the newer version trained on cropped images. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5257)
+ - **sct_deepseg**: Replace the `sc-crop` package with built-in cropping code and a retrained YOLO model. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5358)
+ - **sct_download_data**: Update `manual-correction` download URL to release `r20261119`. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5365)
+ - Replace `batch_processing.sh` with `batch_single_subject.sh`. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5185)
+ - Upgrade report-ui to v0.2.1. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5377)
+
+**BUG**
+ - **sct_analyze_lesion**: Fix `IndexError` by capping bounds of z-slice analysis range to image extents. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5301)
+ - **sct_deepseg**: Add support for multi-fold models to `-custom-url` by passing multiple URLs. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5283)
+ - **sct_deepseg**: Fix `-custom-url` failure by enforcing "dict of URL lists" convention for totalspineseg. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5299)
+ - **sct_label_utils**: Fix broken `-remove-sym` flag by using the right argparse value + rewriting for 2 output files. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5255)
+ - **sct_maths**: Fix `-std` crashing or producing 5D outputs. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5240)
+ - **sct_process_segmentation**: Smoothly interpolate PAM50 values at the transition between levels. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5305)
+ - **sct_process_segmentation**: Fix HOG angle and `-anat` symmetry metrics using the wrong pixel size. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5336)
+ - Fix dtype selection for images in the `uint16` range. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5293)
+ - Fix noisy log messages at the end of scripts by skipping cleanup calls if globals are `None`. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5383)
+
+**INSTALLATION**
+ - **sct_deepseg**: Update SCT to allow installing `totalspineseg` without `auglab`. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5367)
+ - **sct_register_multimodal, sct_register_to_template**: Pin `voxelmorph<0.3` to avoid unstable API changes from upstream. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5271)
+ - Build containers from Docker recipe. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5200)
+ - Upgrade conda and pip versions to avoid eMudhra / emSign certificates. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5341)
+ - Upgrade SCT to Python 3.11 by vendoring `voxelmorph==0.2` (and optionally, `ivadomed`). [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5348)
+
+**DOCUMENTATION**
+ - **sct_analyze_lesion, sct_process_segmentation**: Fix typos in argparse help. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5232)
+ - **sct_deepseg**: Update `lesion_ms` citation with publication number and pages. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5224)
+ - **sct_deepseg**: Update `lesion_ms` citation in "Citing SCT" page. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5249)
+ - **sct_register_to_template**: Fix missing `-param` options in argparse help. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5273)
+ - Standardize on `doi.org` URLs in docs (and only check if the redirect is valid). [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5322)
+ - Add citation for TotalSpineSeg. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5361)
+ - Document slow first runs on Apple silicon caused by Rosetta. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5381)
+
+**REFACTORING**
+ - Tidy some string literals in several places. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5264)
+
+**CI**
+ - Update third-party GHA actions to Node.js 24+-supporting versions. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5227)
+ - Fix failing container builds in CI (missing `schedule` tag, SSL certificate error). [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5278)
+ - Remove `pull_request_target` from Apptainer CI workflow (fork PRs now use the anonymous Docker Hub quota). [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5280)
+ - Skip `biorxiv` URLs in URL checker. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5288)
+ - Fix boolean inputs being coerced to strings in the container build action. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5294)
+ - Update `sct_tutorial_data` URL and cached results to fix `batch_single_subject.sh` CI. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5297)
+ - Update which Debian releases we test on. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5318)
+ - Deselect outdated timing test to quiet false-positive noise in CI. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5320)
+ - Force `ubuntu-24.04` for Apptainer CI workflows to fix failing setup step. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5345)
+ - Replace retired `macos-14` runner and pin `-latest` runners to fixed versions. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5356)
+
+**GIT/GITHUB**
+ - Add `AGENTS.md` file to discourage AI-generated drive-by contributions. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5360)
+
 ## 7.3 (2026-05-08)
 [View detailed changelog](https://github.com/spinalcordtoolbox/spinalcordtoolbox/compare/7.1...7.3)
 
