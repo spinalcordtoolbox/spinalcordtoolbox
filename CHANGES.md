@@ -42,7 +42,7 @@
  - **sct_register_multimodal, sct_register_to_template**: Pin `voxelmorph<0.3` to avoid unstable API changes from upstream. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5271)
  - Build containers from Docker recipe. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5200)
  - Upgrade conda and pip versions to avoid eMudhra / emSign certificates. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5341)
- - Upgrade SCT to Python 3.11 by vendoring `voxelmorph==0.2` (and optionally, `ivadomed`). [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5348)
+ - Upgrade SCT to Python 3.11 by vendoring `voxelmorph==0.2` and `ivadomed`. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5348)
 
 **DOCUMENTATION**
  - **sct_analyze_lesion, sct_process_segmentation**: Fix typos in argparse help. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5232)
