@@ -5,6 +5,7 @@
 
 **FEATURE**
  - **sct_compute_ascor, sct_deepseg**: Replace `sc_canal_t2` with new contrast-agnostic `canal` segmentation model. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5228)
+ - **sct_compute_compression**: Add missing `-discfile` argument. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5375)
  - **sct_deepseg**: Crop around the spinal cord before running the `spinalcord` and `lesion_ms` models (adds `-box-*` overrides and a crop box QC report). [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5260)
  - **sct_deepseg**: Add `-soft-seg` option to the `spinalcord` task. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5311)
  - **sct_deepseg**: Add new `brachial_plexus` task for brachial plexus (BP) and dorsal root ganglia (DRG) labeling (with coronal mosaic QC report). [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5327)
@@ -18,6 +19,7 @@
  - **sct_analyze_lesion**: Rename `-nli-slice` to `-slice` (old name kept as a hidden alias). [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5357)
  - **sct_deepseg**: Update `lesion_ms` model to the newer version trained on cropped images. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5257)
  - **sct_deepseg**: Replace the `sc-crop` package with built-in cropping code and a retrained YOLO model. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5358)
+ - **sct_dmri_moco, sct_fmri_moco**: Replace `-dl` moco model with a two-stage model that uses `sc_crop` instead of `-m`. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5362)
  - **sct_download_data**: Update `manual-correction` download URL to release `r20261119`. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5365)
  - Replace `batch_processing.sh` with `batch_single_subject.sh`. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5185)
  - Upgrade report-ui to v0.2.1. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5377)
@@ -26,6 +28,7 @@
  - **sct_analyze_lesion**: Fix `IndexError` by capping bounds of z-slice analysis range to image extents. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5301)
  - **sct_deepseg**: Add support for multi-fold models to `-custom-url` by passing multiple URLs. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5283)
  - **sct_deepseg**: Fix `-custom-url` failure by enforcing "dict of URL lists" convention for totalspineseg. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5299)
+ - **sct_deepseg, sct_qc**: Fix cropbox QC report (anisotropic images, overlapping axis labels). [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5376)
  - **sct_label_utils**: Fix broken `-remove-sym` flag by using the right argparse value + rewriting for 2 output files. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5255)
  - **sct_maths**: Fix `-std` crashing or producing 5D outputs. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5240)
  - **sct_process_segmentation**: Smoothly interpolate PAM50 values at the transition between levels. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5305)
@@ -35,6 +38,7 @@
 
 **INSTALLATION**
  - **sct_deepseg**: Update SCT to allow installing `totalspineseg` without `auglab`. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5367)
+ - **sct_download_data**: Update `sct_course_data` ref to new upstream `SCT-Course-20261207` release. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5385)
  - **sct_register_multimodal, sct_register_to_template**: Pin `voxelmorph<0.3` to avoid unstable API changes from upstream. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5271)
  - Build containers from Docker recipe. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5200)
  - Upgrade conda and pip versions to avoid eMudhra / emSign certificates. [View pull request](https://github.com/spinalcordtoolbox/spinalcordtoolbox/pull/5341)
