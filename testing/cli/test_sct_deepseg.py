@@ -337,6 +337,32 @@ def test_deepseg_full_box_override_skips_detection(tmp_path, tmp_path_qc):
     mock_detect.assert_not_called()
 
 
+@pytest.mark.usefixtures(cleanup_model_dirs.__name__)
+def test_deepseg_no_crop_skips_crop(tmp_path, tmp_path_qc):
+    """
+    With `-no-crop`, a crop-active model should run on the full image: sc_crop.detect() is never called and no
+    `*_cropbox.nii.gz` file is written.
+    """
+    fname_out = str(tmp_path / "t2_seg_deepseg.nii.gz")
+    with mock.patch("spinalcordtoolbox.deepseg.inference.sc_crop.detect") as mock_detect:
+        sct_deepseg.main(['spinalcord', '-i', sct_test_path('t2', 't2.nii.gz'), '-o', fname_out,
+                          '-qc', tmp_path_qc, '-no-crop'])
+    mock_detect.assert_not_called()
+    assert os.path.isfile(fname_out)
+    assert not os.path.isfile(add_suffix(fname_out, "_cropbox"))
+
+
+def test_deepseg_no_crop_rejects_box_override(tmp_path, tmp_path_qc, capsys):
+    """
+    `-no-crop` and `-box-*` contradict each other, so they shouldn't be accepted together.
+    """
+    fname_out = str(tmp_path / "t2_seg_deepseg.nii.gz")
+    with pytest.raises(SystemExit):
+        sct_deepseg.main(['spinalcord', '-i', sct_test_path('t2', 't2.nii.gz'), '-o', fname_out,
+                          '-qc', tmp_path_qc, '-no-crop', '-box-xmin', '0'])
+    assert "-box-* arguments cannot be used with -no-crop." in capsys.readouterr().err
+
+
 def test_deepseg_box_override_rejected_for_non_crop_model(tmp_path, tmp_path_qc, capsys):
     """
     `-box-*` isn't even exposed as an argument for models that don't use the sc-crop pipeline.
