@@ -334,9 +334,14 @@ def get_parser(subparser_to_return=None):
                 help="If set, only 1 fold will be used for inference instead of the full 5-fold ensemble. This will speed up inference, but may reduce segmentation quality."
             )
 
-        # -box-* lets the user override specific crop box face positions (voxel indices)
+        # -no-crop lets the user skip sc-crop, -box-* lets the user override specific crop box face positions (voxel indices)
         if any(models.is_cropped_model(m) for m in task_dict['models']):
-            crop_group = subparser.add_argument_group('\nSC-CROP box override')
+            crop_group = subparser.add_argument_group('\nSC-CROP options')
+            crop_group.add_argument(
+                "-no-crop", action="store_true",
+                help="If set, the image is not cropped around the spinal cord (sc-crop) before inference, and the "
+                     "model is run on the full image. Note: the model was trained on cropped images, so it may "
+                     "perform worse on the full image.")
             for key in ('xmin', 'xmax', 'ymin', 'ymax', 'zmin', 'zmax'):
                 crop_group.add_argument(
                     f"-box-{key}", type=int, metavar="VOX", default=None,
@@ -448,6 +453,9 @@ def main(argv: Sequence[str]):
         for key in ('xmin', 'xmax', 'ymin', 'ymax', 'zmin', 'zmax')
     }
     box_overrides = {k: v for k, v in box_overrides.items() if v is not None}
+    no_crop = getattr(arguments, 'no_crop', False)
+    if no_crop and box_overrides:
+        parser.error("-box-* arguments cannot be used with -no-crop.")
 
     # Check if all input images and contrasts have been specified (only relevant for 'tumor-edema-cavity_t1-t2')
     if arguments.task == 'tumor_edema_cavity_t1_t2':
@@ -491,7 +499,7 @@ def main(argv: Sequence[str]):
         # crop, but the padding -- and the final decision, if -custom-url points to a
         # differently-trained artifact -- comes from the model folder actually on disk.
         crop_pad = models.load_crop_metadata(name_model, path_model)
-        crop_active = bool(crop_pad)
+        crop_active = bool(crop_pad) and not no_crop
         if box_overrides and not crop_active:
             parser.error("-box-* arguments are only valid for models using the sc-crop pipeline.")
 
