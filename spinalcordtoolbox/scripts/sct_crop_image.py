@@ -187,6 +187,9 @@ def main(argv: Sequence[str]):
     # Switch across cropping methods
     if arguments.g:
         cropper.get_bbox_from_gui()
+    elif arguments.dl_crop:
+        bbox = sc_crop.detect(nib.load(arguments.i), 0, 0, 0, 0, 0, 0, structure=arguments.dl_crop)
+        cropper.bbox = BoundingBox(bbox['xmin'], bbox['xmax'], bbox['ymin'], bbox['ymax'], bbox['zmin'], bbox['zmax'])
     elif arguments.m:
         cropper.get_bbox_from_mask(Image(arguments.m))
     elif arguments.ref:
