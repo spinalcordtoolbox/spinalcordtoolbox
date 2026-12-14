@@ -8,8 +8,10 @@
 import sys
 from typing import Sequence
 import textwrap
+import nibabel as nib
 
-from spinalcordtoolbox.cropping import ImageCropper
+from spinalcordtoolbox.cropping import ImageCropper, BoundingBox
+from spinalcordtoolbox.deepseg import crop as sc_crop
 from spinalcordtoolbox.image import Image, add_suffix
 from spinalcordtoolbox.utils.shell import SCTArgumentParser, Metavar, display_viewer_syntax, list_type
 from spinalcordtoolbox.utils.sys import init_sct, set_loglevel
@@ -37,6 +39,10 @@ def get_parser():
             - To crop an image by specifying min/max (you don't need to specify all dimensions). In the example below, cropping will occur between x=5 and x=60, and between z=5 and z=zmax-1
               ```
               sct_crop_image -i t2.nii.gz -xmin 5 -xmax 60 -zmin 5 -zmax -2
+              ```
+            - To crop an image around the spinal cord, automatically detected using a deep learning model:
+              ```
+              sct_crop_image -i t2.nii.gz -dl-crop sc
               ```
             - To crop an image using a binary mask, and keep a margin of 5 voxels on each side in the x and y directions only:
               ```
@@ -72,9 +78,15 @@ def get_parser():
     optional.add_argument(
         '-g',
         type=int,
-        help="`0`: Cropping via command line | `1`: Cropping via GUI. Has priority over `-m`.",
+        help="`0`: Cropping via command line | `1`: Cropping via GUI. Has priority over `-dl-crop` and over `-m`.",
         choices=(0, 1),
         default=0,
+    )
+    optional.add_argument(
+        '-dl-crop',
+        choices=('sc', 'canal'),
+        help="Crop around the spinal cord (`sc`) or the spinal canal (`canal`), automatically detected using a deep "
+             "learning model (sc-crop). More details about the model can be found at: https://github.com/ivadomed/sc-crop. Has priority over `-m`.",
     )
     optional.add_argument(
         '-m',
