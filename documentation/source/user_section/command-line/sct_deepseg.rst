@@ -155,6 +155,23 @@ You can replace "``rootlets``" with any of the task names in the table below to 
    :target: deepseg/brachial_plexus.html
 
 
+Detection of cord or canal for faster segmentation
+--------------------------------------------------
+
+.. |sc_crop| image:: https://github.com/user-attachments/assets/59043fbf-ee4d-4ee1-984d-361296b5788e
+   :target: deepseg/sc_crop.html
+
+Some models first detect the spinal cord or the spinal canal with ``sc-crop``, and crop the image around it before segmentation. This makes the segmentation faster. Click below for more information, including the list of tasks using ``sc-crop``.
+
+.. list-table::
+   :align: center
+   :widths: 25 25 25
+
+   * - |sc_crop| ``sc-crop``
+     -
+     -
+
+
 Retired models
 --------------
 
@@ -221,3 +238,4 @@ If you absolutely require these models, you can downgrade to version of SCT list
    deepseg/sc_canal_t2
    deepseg/spine
    deepseg/brachial_plexus
+   deepseg/sc_crop
