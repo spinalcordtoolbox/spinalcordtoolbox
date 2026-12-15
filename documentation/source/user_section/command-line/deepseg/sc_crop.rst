@@ -36,6 +36,11 @@ For these tasks, the crop box is saved next to the output segmentation (``*_crop
 - To adjust one or more faces of the crop box, use the ``-box-*`` options (e.g. ``-box-zmin``).
 - To run the model on the full image instead, use ``-no-crop``. Note that the model was trained on cropped images, so it may perform worse on the full image.
 
+Motion correction using sc-crop
+-------------------------------
+
+The deep learning-based motion correction (``-dl``) of :ref:`sct_dmri_moco` and :ref:`sct_fmri_moco` also uses ``sc-crop``. The spinal cord is detected on the first volume, and only the slices inside the detected box are corrected. If ``sc-crop`` fails to find the spinal cord, provide a mask with ``-m`` (e.g. a cylinder around the spinal cord created with :ref:`sct_create_mask`): the image is then cropped to the mask instead.
+
 Using sc-crop on its own
 ------------------------
 
