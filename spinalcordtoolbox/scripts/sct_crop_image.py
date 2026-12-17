@@ -8,13 +8,14 @@
 import sys
 from typing import Sequence
 import textwrap
-import nibabel as nib
 
 from spinalcordtoolbox.cropping import ImageCropper, BoundingBox
-from spinalcordtoolbox.deepseg import crop as sc_crop
 from spinalcordtoolbox.image import Image, add_suffix
 from spinalcordtoolbox.utils.shell import SCTArgumentParser, Metavar, display_viewer_syntax, list_type
-from spinalcordtoolbox.utils.sys import init_sct, set_loglevel
+from spinalcordtoolbox.utils.sys import init_sct, set_loglevel, LazyLoader
+
+nib = LazyLoader("nib", globals(), "nibabel")
+sc_crop = LazyLoader("sc_crop", globals(), "spinalcordtoolbox.deepseg.crop")
 
 
 def get_parser():
