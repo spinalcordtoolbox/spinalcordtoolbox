@@ -189,7 +189,12 @@ def main(argv: Sequence[str]):
     if arguments.g:
         cropper.get_bbox_from_gui()
     elif arguments.dl_crop:
-        bbox = sc_crop.detect(nib.load(arguments.i), 0, 0, 0, 0, 0, 0, structure=arguments.dl_crop)
+        try:
+            bbox = sc_crop.detect(nib.load(arguments.i), 0, 0, 0, 0, 0, 0, structure=arguments.dl_crop)
+        except RuntimeError as e:
+            raise RuntimeError(f"-dl-crop {arguments.dl_crop} could not crop the image: {e}\n"
+                               "To work around this, provide a mask around the spinal cord with -m (e.g. a cylinder "
+                               "created with sct_create_mask), or select the cropping region manually with -g 1.") from e
         cropper.bbox = BoundingBox(bbox['xmin'], bbox['xmax'], bbox['ymin'], bbox['ymax'], bbox['zmin'], bbox['zmax'])
     elif arguments.m:
         cropper.get_bbox_from_mask(Image(arguments.m))
