@@ -752,7 +752,8 @@ def main(argv: Sequence[str]):
         im_types.append(check_image_kind(Image(output_filename)))
         opacities.append('0.7')
     # If a crop box was saved (sc-crop pipeline was active), add it as a yellow outline overlay in FSLeyes.
-    if os.path.isfile(fname_cropbox):
+    # Check `crop_active` too, so that a stale `_cropbox.nii.gz` left by an earlier run isn't shown when using -no-crop.
+    if crop_active and os.path.isfile(fname_cropbox):
         images.append(fname_cropbox)
         im_types.append('cropbox')
         opacities.append('')
