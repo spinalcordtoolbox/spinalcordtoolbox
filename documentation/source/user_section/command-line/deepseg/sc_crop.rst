@@ -3,7 +3,7 @@
 sc-crop: detection of the spinal cord and canal
 ===============================================
 
-.. figure:: https://github.com/spinalcordtoolbox/doc-figures/master/sc_crop/example_sc_crop.png
+.. figure:: https://raw.githubusercontent.com/spinalcordtoolbox/doc-figures/refs/heads/master/sc_crop/example_sc_crop.png
   :align: center
 
   Examples of spinal canal detections (red box) across sites, contrasts, resolutions and pathologies.
@@ -13,7 +13,7 @@ sc-crop: detection of the spinal cord and canal
 How it works
 ------------
 
-.. figure:: https://github.com/spinalcordtoolbox/doc-figures/master/sc_crop/sc_crop_method.png
+.. figure:: https://raw.githubusercontent.com/spinalcordtoolbox/doc-figures/refs/heads/master/sc_crop/sc_crop_method.png
   :align: center
 
 1. ``sc-crop`` detects the spinal cord or canal on each axial slice, and builds a 3D box around all the slice detections.
