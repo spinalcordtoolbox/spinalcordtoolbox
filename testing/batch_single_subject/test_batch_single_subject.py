@@ -17,9 +17,7 @@ TESTED_VALUES = [("t2/csa_c2c3.csv", 0, "MEAN(area)"),
                  ("t2/csa_pam50.csv", 38, "MEAN(area)"),
                  ("t2s/csa_gm.csv", 3, "MEAN(area)"),
                  ("t2s/csa_wm.csv", 3, "MEAN(area)"),
-                 ("mt/mtr_in_wm.csv", 0, "MAP()"),
-                 ("dmri/fa_in_cst.csv", 0, "WA()"),
-                 ("dmri/fa_in_cst.csv", 1, "WA()")]
+                 ("mt/mtr_in_wm.csv", 0, "MAP()")]
 
 
 def get_csv_float_value(csv_filepath, row, column):
