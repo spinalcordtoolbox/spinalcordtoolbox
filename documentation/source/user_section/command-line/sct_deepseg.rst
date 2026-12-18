@@ -5,6 +5,15 @@ sct_deepseg
 
 Here we provide a gallery of each model available in the ``sct_deepseg`` CLI tool.
 
+.. important::
+
+   The following tasks first detect the spinal cord or the spinal canal with ``sc-crop``, and crop the image around it before segmentation, which makes the segmentation faster:
+
+   - :ref:`sct_deepseg_spinalcord`
+   - :ref:`sct_deepseg_lesion_ms`
+
+   See :ref:`sct_deepseg_sc_crop` for more information.
+
 Spinal cord
 -----------
 
