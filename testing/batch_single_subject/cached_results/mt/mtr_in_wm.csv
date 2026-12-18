@@ -1,2 +1,2 @@
 Timestamp,SCT Version,Filename,Slice (I->S),VertLevel,DistancePMJ,Label,Size [vox],MAP(),STD()
-"2026-08-20 18:31:16","git-master-3b3c5b22d5b3aa63eb6291799c621a6544dc3ad8","/home/runner/work/sct_tutorial_data/sct_tutorial_data/spinalcordtoolbox/data/sct_course_data/single_subject/data/mt/mtr.nii.gz","4:17","2:5","","white matter",970.301410886012,54.14244227457213,4.671764353130728
+"2026-12-01 21:32:40","git-HEAD-fad2a7d8822957edc77689f4cacfdf2107efd0dd","/home/runner/work/spinalcordtoolbox/spinalcordtoolbox/data/single_subject/data/mt/mtr.nii.gz","4:17","2:5","","white matter",972.5516291885547,54.20508777661359,4.488709524180448
