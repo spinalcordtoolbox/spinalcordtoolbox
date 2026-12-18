@@ -3,7 +3,7 @@
 sc-crop: detection of the spinal cord and canal
 ===============================================
 
-.. figure:: https://github.com/user-attachments/assets/59043fbf-ee4d-4ee1-984d-361296b5788e
+.. figure:: https://github.com/spinalcordtoolbox/doc-figures/master/sc_crop/example_sc_crop.png
   :align: center
 
   Examples of spinal canal detections (red box) across sites, contrasts, resolutions and pathologies.
