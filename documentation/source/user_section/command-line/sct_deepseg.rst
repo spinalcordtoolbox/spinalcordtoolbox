@@ -169,7 +169,7 @@ Detection of cord or canal for faster segmentation
 
 Some models first detect the spinal cord or the spinal canal with ``sc-crop``, and crop the image around it before segmentation. This makes the segmentation faster. Click below for more information, including the list of tasks using ``sc-crop``.
 
-.. image:: https://github.com/user-attachments/assets/23dd8be0-dabf-4b02-b96b-124cf1bee389
+.. image:: https://raw.githubusercontent.com/spinalcordtoolbox/doc-figures/master/sct_deepseg/sc-crop.png
    :align: center
    :width: 250px
    :target: deepseg/sc_crop.html
