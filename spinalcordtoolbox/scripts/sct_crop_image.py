@@ -89,7 +89,9 @@ def get_parser():
         help="Crop around the spinal cord (`sc`) or the spinal canal (`canal`), automatically detected using a deep "
              "learning model (sc-crop). More details about the model can be found at: https://github.com/ivadomed/sc-crop. "
              "If the model is not already installed, it will be downloaded automatically the first time this option "
-             "is used. Has priority over `-m`.",
+             "is used. By default, no margin is added to the bounding box detected by sc-crop, so the crop is "
+             "typically tight around the anatomical structure. Depending on what the cropped image will be used for "
+             "(e.g. segmentation, visualization), you may want to add a margin with `-dilate`. Has priority over `-m`.",
     )
     optional.add_argument(
         '-m',
