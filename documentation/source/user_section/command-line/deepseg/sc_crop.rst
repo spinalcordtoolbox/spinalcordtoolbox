@@ -29,7 +29,6 @@ The following tasks crop the image with ``sc-crop`` before segmentation:
 
 - :ref:`sct_deepseg_spinalcord`
 - :ref:`sct_deepseg_lesion_ms`
-- :ref:`sct_deepseg_lesion_ms_axial_t2`
 
 For these tasks, the crop box is saved next to the output segmentation (``*_cropbox.nii.gz``). It is also shown in the QC report (``-qc``) and in the FSLeyes command, so that you can check the crop.
 
