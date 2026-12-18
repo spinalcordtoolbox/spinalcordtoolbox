@@ -23,7 +23,7 @@ If your computer uses Apple silicon (M1, M2, M3, etc.), you can either :
 
 .. note::
 
-   SCT currently runs through Rosetta on these computers, so the first SCT command after a reboot may occasionally take 15 to 20 seconds; subsequent runs are fast (see `#4635 <https://github.com/spinalcordtoolbox/spinalcordtoolbox/issues/4635>`__).
+   SCT currently runs through Rosetta on these computers, so the first SCT command after a reboot may occasionally take 15 to 20 seconds, especially when the disk is nearly full (macOS then discards Rosetta's cache). To avoid this, make sure you have at least 20 GB of free disk space (see `#4635 <https://github.com/spinalcordtoolbox/spinalcordtoolbox/issues/4635>`__).
 
 Rosetta installation
 ====================
