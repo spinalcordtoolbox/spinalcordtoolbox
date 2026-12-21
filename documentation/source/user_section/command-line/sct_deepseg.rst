@@ -5,6 +5,15 @@ sct_deepseg
 
 Here we provide a gallery of each model available in the ``sct_deepseg`` CLI tool.
 
+.. important::
+
+   As of version 7.4, the following tasks now detect the spinal cord or the spinal canal with ``sc-crop``, and crop the image around it before segmentation, which makes the segmentation faster:
+
+   - :ref:`sct_deepseg_spinalcord`
+   - :ref:`sct_deepseg_lesion_ms`
+
+   See :ref:`sct_deepseg_sc_crop` for more information.
+
 Spinal cord
 -----------
 
@@ -155,6 +164,17 @@ You can replace "``rootlets``" with any of the task names in the table below to 
    :target: deepseg/brachial_plexus.html
 
 
+Detection of cord or canal for faster segmentation
+--------------------------------------------------
+
+Some models first detect the spinal cord or the spinal canal with ``sc-crop``, and crop the image around it before segmentation. This makes the segmentation faster. Click below for more information, including the list of tasks using ``sc-crop``.
+
+.. image:: https://raw.githubusercontent.com/spinalcordtoolbox/doc-figures/master/sct_deepseg/sc-crop.png
+   :align: center
+   :width: 250px
+   :target: deepseg/sc_crop.html
+
+
 Retired models
 --------------
 
@@ -221,3 +241,4 @@ If you absolutely require these models, you can downgrade to version of SCT list
    deepseg/sc_canal_t2
    deepseg/spine
    deepseg/brachial_plexus
+   deepseg/sc_crop
