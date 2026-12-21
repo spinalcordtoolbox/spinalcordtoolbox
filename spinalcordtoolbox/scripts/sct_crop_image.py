@@ -9,10 +9,13 @@ import sys
 from typing import Sequence
 import textwrap
 
-from spinalcordtoolbox.cropping import ImageCropper
+from spinalcordtoolbox.cropping import ImageCropper, BoundingBox
 from spinalcordtoolbox.image import Image, add_suffix
 from spinalcordtoolbox.utils.shell import SCTArgumentParser, Metavar, display_viewer_syntax, list_type
-from spinalcordtoolbox.utils.sys import init_sct, set_loglevel
+from spinalcordtoolbox.utils.sys import init_sct, set_loglevel, LazyLoader
+
+nib = LazyLoader("nib", globals(), "nibabel")
+sc_crop = LazyLoader("sc_crop", globals(), "spinalcordtoolbox.deepseg.crop")
 
 
 def get_parser():
@@ -37,6 +40,10 @@ def get_parser():
             - To crop an image by specifying min/max (you don't need to specify all dimensions). In the example below, cropping will occur between x=5 and x=60, and between z=5 and z=zmax-1
               ```
               sct_crop_image -i t2.nii.gz -xmin 5 -xmax 60 -zmin 5 -zmax -2
+              ```
+            - To crop an image around the spinal cord, automatically detected using a deep learning model:
+              ```
+              sct_crop_image -i t2.nii.gz -dl-crop sc
               ```
             - To crop an image using a binary mask, and keep a margin of 5 voxels on each side in the x and y directions only:
               ```
@@ -72,9 +79,19 @@ def get_parser():
     optional.add_argument(
         '-g',
         type=int,
-        help="`0`: Cropping via command line | `1`: Cropping via GUI. Has priority over `-m`.",
+        help="`0`: Cropping via command line | `1`: Cropping via GUI. Has priority over `-dl-crop` and over `-m`.",
         choices=(0, 1),
         default=0,
+    )
+    optional.add_argument(
+        '-dl-crop',
+        choices=('sc', 'canal'),
+        help="Crop around the spinal cord (`sc`) or the spinal canal (`canal`), automatically detected using a deep "
+             "learning model (sc-crop). More details about the model can be found at: https://github.com/ivadomed/sc-crop. "
+             "If the model is not already installed, it will be downloaded automatically the first time this option "
+             "is used. By default, no margin is added to the bounding box detected by sc-crop, so the crop is "
+             "typically tight around the anatomical structure. Depending on what the cropped image will be used for "
+             "(e.g. segmentation, visualization), you may want to add a margin with `-dilate`. Has priority over `-m`.",
     )
     optional.add_argument(
         '-m',
@@ -175,6 +192,14 @@ def main(argv: Sequence[str]):
     # Switch across cropping methods
     if arguments.g:
         cropper.get_bbox_from_gui()
+    elif arguments.dl_crop:
+        try:
+            bbox = sc_crop.detect(nib.load(arguments.i), 0, 0, 0, 0, 0, 0, structure=arguments.dl_crop)
+        except RuntimeError as e:
+            raise RuntimeError(f"-dl-crop {arguments.dl_crop} could not crop the image: {e}\n"
+                               "To work around this, provide a mask around the spinal cord with -m (e.g. a cylinder "
+                               "created with sct_create_mask), or select the cropping region manually with -g 1.") from e
+        cropper.bbox = BoundingBox(bbox['xmin'], bbox['xmax'], bbox['ymin'], bbox['ymax'], bbox['zmin'], bbox['zmax'])
     elif arguments.m:
         cropper.get_bbox_from_mask(Image(arguments.m))
     elif arguments.ref:

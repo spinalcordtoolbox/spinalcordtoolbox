@@ -3,6 +3,8 @@
 import pytest
 import logging
 
+import numpy as np
+
 from spinalcordtoolbox.image import Image
 from spinalcordtoolbox.scripts import sct_crop_image
 from spinalcordtoolbox.utils.sys import sct_test_path
@@ -46,6 +48,21 @@ def test_sct_crop_image_output_has_expected_dimensions(path_in, path_out, remain
     # The last 5 dimension values [nt, px, py, pz, pt] should remain the same, so grab them from the input image
     expected_dim += Image(path_in).dim[3:8]
     assert Image(path_out).dim == expected_dim
+
+
+@pytest.mark.sct_testing
+def test_sct_crop_image_dl_crop(tmp_path):
+    """Run the detector (sc-crop) and check that the cropped image is smaller than the input but contains the cord."""
+    path_in = sct_test_path('t2', 't2.nii.gz')
+    path_out = str(tmp_path / 't2_crop_dl.nii.gz')
+    # The detected box is tight (no padding), so keep a small margin around it
+    sct_crop_image.main(argv=['-i', path_in, '-o', path_out, '-dl-crop', 'sc', '-dilate', '2', '-b', '0'])
+    im_in, im_out = Image(path_in), Image(path_out)
+    # With `-b 0`, the output keeps the input grid, so the crop can be compared to the manual segmentation voxelwise
+    assert im_out.dim == im_in.dim
+    is_kept = im_out.data != 0
+    assert np.count_nonzero(is_kept) < np.count_nonzero(im_in.data)
+    assert np.all(is_kept[Image(sct_test_path('t2', 't2_seg-manual.nii.gz')).data > 0])
 
 
 @pytest.mark.sct_testing
