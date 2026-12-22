@@ -322,7 +322,7 @@ def _properties2d(seg, dim, pr, iz, angle_hog=None, verbose=1):
     orientation = fix_orientation(region.orientation)
     # Find RL and AP diameter based on major/minor axes and cord orientation # TODO: remove
     [diameter_AP, diameter_RL] = \
-        _find_AP_and_RL_diameter(region.major_axis_length, region.minor_axis_length, orientation,
+        _find_AP_and_RL_diameter(region.axis_major_length, region.axis_minor_length, orientation,
                                  dim)
     # Deal with https://github.com/spinalcordtoolbox/spinalcordtoolbox/issues/2307
     if any(x in platform.platform() for x in ['Darwin-15', 'Darwin-16']):
