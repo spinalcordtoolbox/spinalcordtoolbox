@@ -15,8 +15,8 @@ OUTPUT_DIR = SCT_DIR / "data" / "sct_course_data" / "single_subject" / "data"
 TESTED_VALUES = [("t2/csa_c2c3.csv", 0, "MEAN(area)"),
                  ("t2/csa_pmj.csv", 0, "MEAN(area)"),
                  ("t2/csa_pam50.csv", 38, "MEAN(area)"),
-                 ("t2s/csa_gm.csv", 3, "MEAN(area)"),
-                 ("t2s/csa_wm.csv", 3, "MEAN(area)"),
+                 ("t2s/csa_gm_perslice.csv", 15, "MEAN(area)"),
+                 ("t2s/csa_wm_perslice.csv", 15, "MEAN(area)"),
                  ("mt/mtr_in_wm.csv", 0, "MAP()")]
 
 
